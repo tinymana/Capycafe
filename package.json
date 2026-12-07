@@ -19,6 +19,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
+    "art:capys": "node scripts/render-capys.mjs",
     "check": "npm run typecheck && npm test && npm run build && npm run build:server"
   },
   "dependencies": {
@@ -29,9 +30,11 @@
   "devDependencies": {
     "@playwright/test": "1.63.0",
     "@types/node": "^22.10.0",
+    "@types/three": "^0.187.0",
     "@types/ws": "^8.5.13",
     "concurrently": "^9.1.0",
     "esbuild": "^0.28.2",
+    "three": "^0.187.0",
     "tsx": "^4.19.2",
     "typescript": "^5.7.2",
     "vite": "^8.4.1",

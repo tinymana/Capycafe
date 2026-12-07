@@ -18,6 +18,7 @@ import {
 import type { App, Screen } from '../app';
 import { avatar, bellIcon, blenderIcon, cafeScene, coinIcon, counterIcon, cupIcon, ingredientIcon } from '../art';
 import { audio } from '../audio';
+import { awake, haptic } from '../mobile';
 import type { PlaySession, SessionChange } from '../session';
 import { esc, formatCountdown, patch, prefersReducedMotion } from '../util';
 
@@ -75,11 +76,13 @@ export class PlayScreen implements Screen {
   }
 
   mount() {
+    awake.on();
     this.render();
     this.el.querySelector<HTMLElement>('.customer-btn, .ticket, .ing')?.focus({ preventScroll: true });
   }
 
   destroy() {
+    awake.off();
     window.clearInterval(this.ticker);
     window.clearTimeout(this.hintTimer);
     this.unsub();
@@ -133,6 +136,7 @@ export class PlayScreen implements Screen {
           break;
         case 'served': {
           audio.play('coin');
+          haptic('coin');
           this.coinBurst(e.orderId, e.tip, CUSTOMERS[e.customerId].thanks);
           if (!this.app.save.tutorialDone) {
             this.app.updateSave((s) => ({ ...s, tutorialDone: true }));
@@ -144,12 +148,14 @@ export class PlayScreen implements Screen {
           this.bellFlash = { orderId: e.orderId, until: Date.now() + 4000 };
           if (!byMe) {
             audio.play('ding');
+            haptic('bell');
             const o = this.session.shift().orders.find((x) => x.id === e.orderId);
             if (o) this.say(`Your partner rang the bell for ${CUSTOMERS[o.customerId].name}!`, 'info', 3000);
           }
           break;
         case 'shiftEnded':
           audio.play('cheer');
+          haptic('done');
           if (this.opts.onShiftEnd && !this.ending) {
             this.ending = true;
             window.setTimeout(() => this.opts.onShiftEnd?.(), prefersReducedMotion() ? 300 : 1300);
@@ -171,6 +177,7 @@ export class PlayScreen implements Screen {
 
   private showError(err: RuleError) {
     audio.play('oops');
+    haptic('oops');
     this.say(err.message, 'oops', 5000);
     if (err.code === 'recipe-mismatch') {
       this.el.querySelector('.jar')?.classList.remove('wobble');
@@ -413,30 +420,24 @@ export class PlayScreen implements Screen {
         const enter = this.seen.has(o.id) ? '' : ' enter';
         const flash = this.bellFlash?.orderId === o.id ? ' belled' : '';
         const target = interactive && this.selectedDrink ? ' serve-target' : '';
-        const status =
-          o.status === 'arriving'
-            ? `<span class="cust-status wave">👋 Tap to greet</span>`
-            : o.status === 'blended'
-              ? `<span class="cust-status ready">Drink’s ready!</span>`
-              : `<span class="cust-status">Waiting…</span>`;
         const bubble =
           o.status === 'arriving'
-            ? `<span class="bubble hello"><b>Hi! I’m ${esc(c.name)}</b></span>`
-            : `<span class="bubble">${cupIcon(r.color, 26)}<span class="bubble-text"><b>${esc(r.name)}</b><span class="mini-ings">${r.ingredients.map((i) => ingredientIcon(i, 22)).join('')}</span></span></span>`;
+            ? `<span class="bubble hello"><b>👋 Tap to say hi!</b></span>`
+            : `<span class="bubble">${cupIcon(r.color, 26)}<span class="bubble-text"><b>${esc(r.name)}</b><span class="mini-ings">${r.ingredients.map((i) => ingredientIcon(i, 22)).join('')}</span></span>${o.status === 'blended' ? `<em class="ready-chip">${s.tray.some((d) => d.orderId === o.id && d.readyAt > this.session.now() + 250) ? 'Blending…' : 'Ready!'}</em>` : ''}</span>`;
         const label =
           o.status === 'arriving' ? `Greet ${c.name}` : `${this.selectedDrink ? 'Serve' : 'Customer'} ${c.name}, wants ${r.name}`;
         return `<div class="customer slot-${slot}${enter}${flash}${target}" data-order="${o.id}">
           <button class="customer-btn" data-action="customer" data-order="${o.id}" data-key="cust-${o.id}" aria-label="${esc(label)}">
-            ${bubble}
             ${avatar(o.customerId, 'big')}
             <span class="cust-name">${esc(c.name)}</span>
-            ${status}
+            ${bubble}
           </button>
           ${this.session.mode === 'online' && interactive ? `<button class="bell-btn" data-action="bell" data-order="${o.id}" data-key="bell-c-${o.id}" aria-label="Ring the bell for ${esc(c.name)}">${bellIcon(20)}</button>` : ''}
         </div>`;
       })
       .join('');
-    return `<div class="scene-art">${cafeScene(this.session.decor())}</div><div class="customers">${customers}</div>`;
+    const blending = !!this.blendAnim && this.blendAnim.until > this.session.now();
+    return `<div class="scene-art">${cafeScene(this.session.decor(), { blending })}</div><div class="customers">${customers}</div>`;
   }
 
   private renderCoach(guide: Guide | null): string {

@@ -102,12 +102,12 @@ export function counterIcon(size = 26): string {
 export function avatar(customerOrRole: CustomerId | 'capy' | 'partner', extraClass = ''): string {
   const meta =
     customerOrRole === 'capy'
-      ? { name: 'Capy', color: '#d9904a', file: 'avatar-capy.webp' }
+      ? { name: 'Capy', color: '#9be7ff', file: 'avatar-capy.webp' }
       : customerOrRole === 'partner'
-        ? { name: 'Capy’s partner', color: '#ff8a7a', file: 'avatar-partner.webp' }
+        ? { name: 'Capy’s partner', color: '#ffd9cf', file: 'avatar-partner.webp' }
         : { name: CUSTOMERS[customerOrRole].name, color: CUSTOMERS[customerOrRole].color, file: `avatar-${customerOrRole}.webp` };
   // The initial underneath shows through if the picture fails to load.
-  return `<span class="avatar ${extraClass}" style="--av:${meta.color}" aria-hidden="true"><b>${meta.name[0]}</b><img src="${asset(meta.file)}" alt="" loading="eager" onerror="this.remove()"></span>`;
+  return `<span class="avatar ${extraClass}" style="--av:${meta.color}" aria-hidden="true"><b>${meta.name[0]}</b><img src="${asset(meta.file)}" alt="" draggable="false" loading="eager" onerror="this.remove()"></span>`;
 }
 
 // ---------------------------------------------------------------------------
@@ -199,7 +199,7 @@ function posterSvg(item: DecorItem): string {
 }
 
 /** The café stand. `equipped` picks which décor is drawn; empty slots stay bare. */
-export function cafeScene(equipped: Equipped, opts: { title?: string } = {}): string {
+export function cafeScene(equipped: Equipped, opts: { title?: string; blending?: boolean } = {}): string {
   const get = (slot: keyof Equipped) => {
     const id = equipped[slot];
     return id ? DECOR_BY_ID[id] : undefined;
@@ -235,14 +235,16 @@ export function cafeScene(equipped: Equipped, opts: { title?: string } = {}): st
     ${poster ? posterSvg(poster) : ''}
     ${awning.join('')}
     <rect x="30" y="8" width="740" height="16" rx="6" fill="#a8743f" stroke="${OUT}" stroke-width="3"/>
+    <image class="staff staff-capy${opts.blending ? ' blending' : ''}" href="${asset('staff-capy.webp')}" x="250" y="60" width="164" height="153"/>
+    <image class="staff staff-partner" href="${asset('staff-partner.webp')}" x="392" y="58" width="162" height="155"/>
     ${lamps ? lampsSvg(lamps) : ''}
     <rect x="80" y="190" width="640" height="16" rx="4" fill="#c98a4b" stroke="${OUT}" stroke-width="3"/>
     <rect x="96" y="206" width="608" height="60" fill="${counter.colors[0]}" stroke="${OUT}" stroke-width="3"/>
     <g stroke="${counter.colors[1]}" stroke-width="3">${[150, 210, 270, 330, 390, 450, 510, 570, 630].map((x) => `<line x1="${x}" y1="208" x2="${x}" y2="264"/>`).join('')}</g>
     <g transform="translate(400 244)" opacity=".9"><circle r="7" fill="#fff"/>${[0, 72, 144, 216, 288].map((a) => `<ellipse rx="7" ry="12" cy="-12" fill="#fff" transform="rotate(${a})"/>`).join('')}<circle r="4" fill="#ffd23f"/></g>
     ${bunting ? buntingSvg(bunting) : ''}
-    <g transform="translate(128 140)"><polygon points="4,0 30,0 28,30 6,30" fill="#e8f9ff" stroke="${OUT}" stroke-width="2.5" opacity=".95"/><polygon points="6,14 28,14 28,30 6,30" fill="#ff6f91"/><polygon points="0,30 34,30 36,50 -2,50" fill="#ffd23f" stroke="${OUT}" stroke-width="2.5"/></g>
-    <g transform="translate(640 150)"><rect width="34" height="40" rx="6" fill="#e8f9ff" stroke="${OUT}" stroke-width="2.5" opacity=".9"/><circle cx="10" cy="30" r="5" fill="#ffc928"/><circle cx="22" cy="32" r="5" fill="#ffc928"/><circle cx="16" cy="24" r="5" fill="#ffd23f"/><rect x="8" y="8" width="18" height="10" rx="2" fill="#fff"/><path d="M14 13 l3 3 3 -3" stroke="#ff4f7a" stroke-width="2" fill="none"/></g>
+    <g transform="translate(222 140)"><polygon points="4,0 30,0 28,30 6,30" fill="#e8f9ff" stroke="${OUT}" stroke-width="2.5" opacity=".95"/><polygon points="6,14 28,14 28,30 6,30" fill="#ff6f91"/><polygon points="0,30 34,30 36,50 -2,50" fill="#ffd23f" stroke="${OUT}" stroke-width="2.5"/></g>
+    <g transform="translate(552 150)"><rect width="34" height="40" rx="6" fill="#e8f9ff" stroke="${OUT}" stroke-width="2.5" opacity=".9"/><circle cx="10" cy="30" r="5" fill="#ffc928"/><circle cx="22" cy="32" r="5" fill="#ffc928"/><circle cx="16" cy="24" r="5" fill="#ffd23f"/><rect x="8" y="8" width="18" height="10" rx="2" fill="#fff"/><path d="M14 13 l3 3 3 -3" stroke="#ff4f7a" stroke-width="2" fill="none"/></g>
     ${plants ? plantSvg(36, plants, false) + plantSvg(764, plants, true) : ''}
     ${stools ? [110, 180, 590, 660].map((x, i) => stoolSvg(x, stools.colors, i)).join('') : ''}
   </svg>`;

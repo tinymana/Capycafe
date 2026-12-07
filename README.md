@@ -6,6 +6,10 @@ A Capy Club browser game: run a tropical smoothie stand together. One player **b
 - **Play With Friends** opens a private room with a 4-letter code. No accounts, no chat, no public room list.
 - **Decorate Café** has 13 items (stools, plants, bunting, counter paint, lamps and posters). Each one is unlocked forever once bought.
 
+Capy and his partner are the **Capy Kart** low-poly capybara, rendered from the same 3D model (see [docs/ASSETS.md](docs/ASSETS.md)).
+
+**On phones and tablets** it plays full screen from the home screen (Safari: Share → Add to Home Screen; Android shows an install button on the menu). Quick taps never zoom, long-presses don't pop up copy menus, the screen stays awake during a shift and in the co-op lobby, sound starts on the first tap, and Android phones give a small buzz for tips, mistakes and the partner's bell. The iPhone's silent switch also mutes the game.
+
 A casual shift is 6 orders with at most 2 customers at a time, and there is no timer. A wrong recipe or a drink handed to the wrong customer gets a friendly hint and costs nothing. The very first order is guided one step at a time.
 
 ## Run it locally
@@ -33,6 +37,7 @@ Solo only: `npm run dev`.
 | `npm test` | Unit and integration tests (Vitest) |
 | `npm run test:e2e` | Browser tests (Playwright). Run `npm run build && npm run build:server` first. Needs `npx playwright install chromium` once, or set `PW_CHROME_PATH` to an installed Chrome |
 | `npm run check` | Typecheck, unit tests, both builds |
+| `npm run art:capys` | Re-render the Capy Kart capys and app icons into `public/assets/` (headless Chrome) |
 
 ## Configuring online play
 
@@ -63,7 +68,8 @@ shared/   game rules (one reducer), recipes, décor catalog, network protocol �
 src/      browser app: screens, SVG art kit, WebSocket client, local save, synth sound effects
 server/   Node WebSocket room service (authoritative): rooms.ts is the logic, index.ts the transport
 tests/    Vitest: rules, save/purchases/migration, rooms, real-socket reconnect
-e2e/      Playwright: solo shift, two-browser co-op shift, layouts at phone / iPad mini / desktop sizes
+e2e/      Playwright: solo shift, two-browser co-op shift, layouts, touch play on emulated iPhone / iPad / Android
+tools/    capy-render: Capy Kart's capybara model and the script-side renderer for the café capys
 ```
 
 Online, the server owns the order queue, accepted moves, station ownership and payouts. Clients check each move locally first for instant feedback. Each move carries an id, so a move resent after a reconnect is applied at most once. Every client gets a private reconnect token that is separate from the invite code. A dropped player pauses the shift for 45 seconds. If they don't return, the shift ends early and the tips earned so far still pay out.

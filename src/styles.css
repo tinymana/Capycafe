@@ -35,6 +35,64 @@
 
 html {
   background: linear-gradient(180deg, #7fdcff 0%, #c9f3ff 55%, #ffe9c4 100%) fixed;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+
+/* The shift screen never scrolls the page itself (no rubber-banding on iOS). */
+html.locked,
+html.locked body {
+  overflow: hidden;
+  height: 100%;
+}
+
+.screen {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+input,
+textarea {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+img,
+svg image {
+  -webkit-user-drag: none;
+  -webkit-touch-callout: none;
+}
+
+.home-tip {
+  position: absolute;
+  z-index: 3;
+  top: calc(12px + var(--safe-t));
+  left: calc(12px + var(--safe-l));
+  right: calc(136px + var(--safe-r));
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 420px;
+  padding: 6px 6px 6px 12px;
+  border: 3px solid var(--ink);
+  border-radius: 16px;
+  background: #fffdf8;
+  box-shadow: 0 3px 0 var(--ink);
+  font-size: 0.9rem;
+  line-height: 1.25;
+}
+
+.home-tip span {
+  flex: 1;
+}
+
+.home-tip .tip-x {
+  width: 40px;
+  height: 40px;
+  font-size: 1rem;
+  box-shadow: none;
 }
 
 html,
@@ -555,7 +613,7 @@ kbd {
 /* ---------------------------------------------------------------- play */
 
 .play {
-  --scene-h: clamp(200px, 42dvh, 420px);
+  --scene-h: clamp(220px, 46dvh, 440px);
   display: grid;
   grid-template-rows: auto var(--scene-h) 1fr auto;
   grid-template-areas: 'top' 'scene' 'station' 'tabs';
@@ -689,6 +747,44 @@ kbd {
   height: 100%;
 }
 
+.scene {
+  background: radial-gradient(ellipse 60px 22px at 22% 18%, #fff 60%, transparent 62%),
+    radial-gradient(ellipse 44px 18px at 30% 15%, #fff 60%, transparent 62%),
+    radial-gradient(ellipse 70px 24px at 74% 30%, #ffffffe0 60%, transparent 62%),
+    radial-gradient(ellipse 40px 16px at 82% 27%, #ffffffe0 60%, transparent 62%),
+    radial-gradient(circle at 88% 10%, #fff6c2 0 26px, #ffe06688 27px, transparent 46px),
+    linear-gradient(180deg, #5fd3ff 0%, #b8f0ff 100%);
+}
+.scene-art {
+  top: auto;
+  height: auto;
+  max-height: 100%;
+  aspect-ratio: 800 / 430;
+}
+.scene-art svg {
+  height: 100%;
+}
+
+.staff {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: staff-bob 2.6s ease-in-out infinite;
+}
+
+.staff-partner {
+  animation-delay: -1.3s;
+}
+
+.staff.blending {
+  animation: shake 0.14s linear infinite;
+}
+
+@keyframes staff-bob {
+  50% {
+    transform: translateY(-3px) scaleY(1.015);
+  }
+}
+
 .customers {
   position: absolute;
   inset: 0;
@@ -696,7 +792,7 @@ kbd {
 
 .customer {
   position: absolute;
-  bottom: 3%;
+  bottom: 2%;
   transform: translateX(-50%);
   width: min(46%, 220px);
   display: flex;
@@ -705,11 +801,11 @@ kbd {
 }
 
 .customer.slot-0 {
-  left: 28%;
+  left: 25%;
 }
 
 .customer.slot-1 {
-  left: 72%;
+  left: 75%;
 }
 
 .customer.enter {
@@ -752,19 +848,37 @@ kbd {
 .bubble::after {
   content: '';
   position: absolute;
-  bottom: -11px;
+  top: -11px;
   left: 50%;
   width: 14px;
   height: 14px;
   background: #fff;
   border-right: 3px solid var(--ink);
   border-bottom: 3px solid var(--ink);
-  transform: translateX(-50%) rotate(45deg);
+  transform: translateX(-50%) rotate(225deg);
 }
 
 .bubble.hello {
-  padding: 8px 12px;
+  padding: 7px 12px;
   font-size: 0.95rem;
+  background: var(--yellow);
+  animation: nudge 1.4s ease-in-out infinite;
+}
+
+.bubble.hello::after {
+  background: var(--yellow);
+}
+
+.ready-chip {
+  position: absolute;
+  top: -12px;
+  right: -8px;
+  padding: 0 7px;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: #c9f7dd;
+  font-style: normal;
+  font-size: 0.75rem;
 }
 
 .bubble-text {
@@ -788,6 +902,7 @@ kbd {
 
 .cust-name {
   margin-top: -14px;
+  margin-bottom: 6px;
   padding: 0 10px;
   background: var(--ink);
   color: #fff;
@@ -1495,23 +1610,7 @@ kbd {
     left: calc(10px + var(--safe-l));
     width: calc(45% - 20px);
   }
-  .scene {
-    background: radial-gradient(ellipse 60px 22px at 22% 18%, #fff 60%, transparent 62%),
-      radial-gradient(ellipse 44px 18px at 30% 15%, #fff 60%, transparent 62%),
-      radial-gradient(ellipse 70px 24px at 74% 30%, #ffffffe0 60%, transparent 62%),
-      radial-gradient(ellipse 40px 16px at 82% 27%, #ffffffe0 60%, transparent 62%),
-      radial-gradient(circle at 88% 10%, #fff6c2 0 26px, #ffe06688 27px, transparent 46px),
-      linear-gradient(180deg, #5fd3ff 0%, #b8f0ff 100%);
-  }
-  .scene-art {
-    top: auto;
-    height: auto;
-    max-height: 100%;
-    aspect-ratio: 800 / 430;
-  }
-  .scene-art svg {
-    height: 100%;
-  }
+
   .customer {
     bottom: 4%;
   }
@@ -1602,7 +1701,7 @@ kbd {
 
 @media (max-height: 700px) and (orientation: portrait) {
   .play {
-    --scene-h: clamp(170px, 32dvh, 260px);
+    --scene-h: clamp(230px, 41dvh, 300px);
   }
   .ing {
     min-height: 64px;

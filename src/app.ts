@@ -5,6 +5,7 @@ import { isValidCode, normalizeCode, type RoomView } from '../shared/protocol';
 import { createShift, type Payout, type Station } from '../shared/rules';
 import { avatar, blenderIcon, coinIcon, counterIcon } from './art';
 import { audio } from './audio';
+import { awake, dismissHomeTip, homeTipWanted, install, installTouchGuards, isIos } from './mobile';
 import { resolveRoomServer, type RoomServerConfig } from './config';
 import { IntroError, RoomClient, storedRoom, type RoomEndReason } from './net';
 import { creditPayout, loadSave, writeSave, type SaveData } from './save';
@@ -48,8 +49,11 @@ export class App {
     document.body.append(this.toastEl, this.modalEl);
 
     const unlock = () => audio.unlock();
-    window.addEventListener('pointerdown', unlock, { capture: true });
-    window.addEventListener('keydown', unlock, { capture: true });
+    for (const ev of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) window.addEventListener(ev, unlock, { capture: true, passive: true });
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') audio.wake();
+    });
+    installTouchGuards();
     root.addEventListener('click', (e) => {
       const t = (e.target as HTMLElement).closest('[data-action="mute"]');
       if (t) this.toggleMute();
@@ -90,6 +94,7 @@ export class App {
     window.clearTimeout(this.resultsTimer);
     this.screen?.destroy?.();
     this.screen = screen;
+    document.documentElement.classList.toggle('locked', screen.el.classList.contains('play'));
     this.root.replaceChildren(screen.el);
     screen.mount?.();
     window.scrollTo(0, 0);
@@ -307,6 +312,7 @@ function connectingScreen(text: string): Screen {
 
 class MenuScreen implements Screen {
   el = document.createElement('div');
+  private offInstall: () => void;
   constructor(private app: App) {
     this.el.className = 'screen menu';
     this.el.addEventListener('click', (e) => {
@@ -314,7 +320,24 @@ class MenuScreen implements Screen {
       if (a === 'solo') app.startSolo();
       else if (a === 'friends') void app.online();
       else if (a === 'decorate') app.decorate();
+      else if (a === 'install') void install.prompt().then(() => this.render());
+      else if (a === 'tip-close') {
+        dismissHomeTip();
+        this.render();
+      }
     });
+    this.offInstall = install.onChange(() => this.render());
+  }
+  destroy() {
+    this.offInstall();
+  }
+  private homeTip(): string {
+    if (!homeTipWanted()) return '';
+    const body =
+      install.canPrompt && !isIos()
+        ? `<button class="btn small" data-action="install">Add Capy Café to your home screen</button>`
+        : `<span>Tip: tap <b>Share</b> then <b>Add to Home Screen</b> to play full screen.</span>`;
+    return `<div class="home-tip" role="note">${body}<button class="icon-btn tip-x" data-action="tip-close" aria-label="Hide tip">✕</button></div>`;
   }
   mount() {
     this.render();
@@ -328,6 +351,7 @@ class MenuScreen implements Screen {
     patch(
       this.el,
       `<div class="menu-art" style="--plate:url(${asset('title-plate.jpg')})" role="img" aria-label="Capy and his partner cheering at their turquoise smoothie stand"></div>
+      ${this.homeTip()}
       <div class="menu-top">
         <div class="wallet" aria-label="${s.coins} tips in your wallet">${coinIcon(24)}<b>${s.coins}</b></div>
         ${this.app.muteButton()}
@@ -483,7 +507,11 @@ class LobbyScreen implements Screen {
     });
   }
   mount() {
+    awake.on();
     this.update();
+  }
+  destroy() {
+    awake.off();
   }
   onKey(e: KeyboardEvent) {
     if (e.key === 'Escape') return void this.app.leaveRoom(false), true;

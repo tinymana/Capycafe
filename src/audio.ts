@@ -8,18 +8,33 @@ class Audio {
   private unlocked = false;
   muted = false;
 
-  /** Call from a user gesture handler. */
+  /**
+   * Call from user gesture handlers (tap, click, key). iOS only unlocks audio on the end of a
+   * touch, so this is safe to call repeatedly: it creates, resumes and primes the context.
+   */
   unlock(): void {
-    if (this.unlocked) return;
     const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!Ctor) return;
     try {
-      this.ctx = new Ctor();
-      void this.ctx.resume();
-      this.unlocked = true;
+      if (!this.ctx) this.ctx = new Ctor();
+      if (this.ctx.state !== 'running') void this.ctx.resume();
+      if (!this.unlocked) {
+        // Play one silent sample: older iOS needs a sound started inside the gesture.
+        const buf = this.ctx.createBuffer(1, 1, 22050);
+        const src = this.ctx.createBufferSource();
+        src.buffer = buf;
+        src.connect(this.ctx.destination);
+        src.start(0);
+        this.unlocked = true;
+      }
     } catch {
-      this.ctx = null;
+      /* audio is best-effort */
     }
+  }
+
+  /** After the app comes back from the background (iOS suspends or "interrupts" audio). */
+  wake(): void {
+    if (this.ctx && this.ctx.state !== 'running') void this.ctx.resume().catch(() => {});
   }
 
   private tone(freq: number, start: number, dur: number, type: OscillatorType = 'triangle', vol = 0.18, slideTo?: number) {
@@ -57,7 +72,7 @@ class Audio {
 
   play(name: Sfx, pitch = 0): void {
     if (this.muted || !this.ctx) return;
-    if (this.ctx.state === 'suspended') void this.ctx.resume();
+    if (this.ctx.state !== 'running') void this.ctx.resume().catch(() => {});
     try {
       switch (name) {
         case 'tap':
