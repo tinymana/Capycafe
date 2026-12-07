@@ -98,6 +98,7 @@ export function startServer(options: StartOptions = {}) {
   });
 
   const ticker = setInterval(() => rooms.tick(), 1000);
+  const shiftTicker = setInterval(() => rooms.tickShifts(), 250);
 
   const ready = new Promise<number>((resolve) => {
     http.listen(options.port ?? 8787, () => {
@@ -110,6 +111,7 @@ export function startServer(options: StartOptions = {}) {
 
   async function stop() {
     clearInterval(ticker);
+    clearInterval(shiftTicker);
     rooms.shutdown();
     for (const client of wss.clients) client.terminate();
     await new Promise<void>((r) => wss.close(() => r()));

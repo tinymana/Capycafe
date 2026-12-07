@@ -1,6 +1,7 @@
 // Recorded sound effects, the beach loop and per-screen music are fetched after the first tap,
 // and the music switch is remembered.
 import { expect, test } from '@playwright/test';
+import { startRelaxed } from './helpers';
 
 test('loads the recordings after the first tap and picks music per screen', async ({ page }) => {
   const got = new Map<string, number>();
@@ -12,7 +13,7 @@ test('loads the recordings after the first tap and picks music per screen', asyn
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('/');
   expect([...got.keys()]).toEqual([]); // nothing downloads before a tap
-  await page.getByRole('button', { name: 'Play Solo' }).click();
+  await startRelaxed(page);
 
   // Every sound has at least one take, and the beach loop loads.
   await expect.poll(() => got.get('sfx/amb_beach'), { timeout: 15000 }).toBe(200);
@@ -36,7 +37,7 @@ test('loads the recordings after the first tap and picks music per screen', asyn
   await expect(page.getByRole('button', { name: /Sound effects on/ })).toBeVisible();
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('capycafe.save')!).music)).toBe(false);
   got.clear();
-  await page.getByRole('button', { name: 'Play Solo' }).click();
+  await startRelaxed(page);
   await page.waitForTimeout(1500);
   expect(got.has('music/shift')).toBe(false); // no song downloads while music is off
   expect(errors).toEqual([]);

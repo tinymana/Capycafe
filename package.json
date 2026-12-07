@@ -1,7 +1,7 @@
 {
   "name": "capy-cafe",
   "private": true,
-  "version": "0.3.1",
+  "version": "0.4.0",
   "description": "Capy Café — a co-op tropical smoothie stand game from the Capy Club.",
   "type": "module",
   "engines": {

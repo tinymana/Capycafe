@@ -13,8 +13,8 @@ test('website renders, links to the game and plays it in a frame', async ({ page
   await page.goto(SITE);
   await expect(page.getByRole('heading', { name: 'Your own smoothie stand' })).toBeVisible();
   await expect(page.locator('.recipe')).toHaveCount(6);
-  await expect(page.locator('.note')).toHaveCount(4);
-  await expect(page.locator('#latest-version a')).toContainText('v0.3.1');
+  await expect(page.locator('.note')).toHaveCount(5);
+  await expect(page.locator('#latest-version a')).toContainText('v0.4.0');
   await expect(page.locator('.foot img')).toHaveAttribute('alt', 'Tiny Mana Studios');
 
   // Load every image on the page (lazy ones too) and check none are broken.

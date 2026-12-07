@@ -1,7 +1,8 @@
 // Messages between the browser and the room service.
 
 import type { Equipped } from './decor';
-import type { GameAction, GameEvent, Payout, RuleError, ShiftState, Station } from './rules';
+import type { GameAction, GameEvent, Payout, RuleError, ShiftMode, ShiftState, Station } from './rules';
+import type { ShopName, Stock } from './shop';
 
 export const PROTOCOL_VERSION = 1;
 
@@ -13,11 +14,19 @@ export type ClientMsg =
   | { t: 'resume'; v: number; token: string }
   | { t: 'station'; station: Station }
   | { t: 'swap' }
-  | { t: 'start'; decor: Equipped }
+  | { t: 'start'; decor: Equipped; shop?: HostShop }
+  | { t: 'mode'; mode: ShiftMode }
   | { t: 'again' }
   | { t: 'act'; id: string; action: GameAction }
   | { t: 'leave' }
   | { t: 'ping' };
+
+/** The host's shop, sent when a "Run the Shop" shift starts. */
+export interface HostShop {
+  name: ShopName | null;
+  day: number;
+  stock: Stock;
+}
 
 export interface PlayerView {
   seat: Seat;
@@ -39,6 +48,10 @@ export interface RoomView {
   /** Set while the shift waits for a disconnected partner. */
   paused: { seat: Seat; until: number } | null;
   shiftNumber: number;
+  /** Mode the host picked for the next shift. */
+  mode: ShiftMode;
+  /** The host's shop name (shop mode). */
+  shopName: ShopName | null;
   /** Server clock (ms) when this view was sent. */
   now: number;
 }

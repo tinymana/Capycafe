@@ -125,7 +125,7 @@ describe('order fulfillment', () => {
       s = completeOrder(s, next.id, (t += 5000));
     }
     expect(s.completed).toBe(6);
-    expect(s.payout).toEqual({ payoutId: 'shift-xyz', tips: s.tips, completed: 6, total: 6, early: false });
+    expect(s.payout).toEqual({ payoutId: 'shift-xyz', tips: s.tips, completed: 6, total: 6, early: false, mode: 'relaxed' });
     expect(s.tips).toBeGreaterThanOrEqual(30);
     expect(act(s, { type: 'clearBlender' }).ok).toBe(false);
   });

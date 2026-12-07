@@ -9,7 +9,10 @@ import { music, type Track } from './music';
 import { awake, dismissHomeTip, homeTipWanted, install, installTouchGuards, isIos } from './mobile';
 import { resolveRoomServer, type RoomServerConfig } from './config';
 import { IntroError, RoomClient, storedRoom, type RoomEndReason } from './net';
-import { creditPayout, loadSave, writeSave, type SaveData } from './save';
+import { creditPayout, ensureShopIdentity, loadSave, writeSave, type SaveData } from './save';
+import { fetchBoard as loadBoard, submitPending, type Board, type BoardKind } from './leaderboard';
+import { LeaderboardScreen, ModePickScreen, RestockScreen, ShopNameScreen, shopResultsHtml } from './screens/shop';
+import { shopNameText, type ShopName } from '../shared/shop';
 import { DecorateScreen } from './screens/decorate';
 import { PlayScreen } from './screens/play';
 import { LocalSession, OnlineSession } from './session';
@@ -180,9 +183,9 @@ export class App {
   }
 
   /** Add a shift's tips to this device's wallet, once per payout id. */
-  credit(payout: Payout | null): { amount: number; fresh: boolean } {
+  credit(payout: Payout | null, ownShop = true): { amount: number; fresh: boolean } {
     if (!payout) return { amount: 0, fresh: false };
-    const r = creditPayout(this.save, payout.payoutId, payout.tips, payout.completed);
+    const r = creditPayout(this.save, payout, { ownShop });
     if (r.credited) {
       this.setSave(r.save);
       this.creditedThisVisit.add(payout.payoutId);
@@ -199,7 +202,91 @@ export class App {
     if (notice) this.toast(notice);
   }
 
+  /** Play Solo: choose a relaxed shift or Run the Shop. */
   startSolo() {
+    this.dropClient();
+    this.go(new ModePickScreen(this));
+  }
+
+  /** Run the Shop: name it the first time, then restock, then open. */
+  runShop() {
+    this.dropClient();
+    const restock = () =>
+      this.go(new RestockScreen(this, { back: () => this.startSolo(), open: () => this.openShopDay() }));
+    if (!this.save.shop.name) this.go(new ShopNameScreen(this, restock, () => this.startSolo()));
+    else restock();
+  }
+
+  private openShopDay() {
+    const shop = this.save.shop;
+    const shift = createShift({
+      shiftId: uid('shop-'),
+      seed: Math.floor(Math.random() * 2 ** 31),
+      mode: 'shop',
+      day: shop.days + 1,
+      stock: shop.stock,
+      now: Date.now(),
+    });
+    const session = new LocalSession(shift, this.save.equipped);
+    this.go(
+      new PlayScreen(this, session, {
+        onShiftEnd: () => this.go(new ResultsScreen(this, session.shift().payout!, null, null)),
+        onLeave: async () => {
+          if (session.shift().ended) return;
+          const sure = await this.confirm('Close the shop early?', 'Today will end now. Tips and supplies used so far still count.', 'Close for today');
+          if (!sure) return;
+          const { endShiftEarly } = await import('../shared/rules');
+          const payout = endShiftEarly(session.shift()).state.payout!;
+          this.go(new ResultsScreen(this, payout, null, null));
+        },
+      }),
+    );
+  }
+
+  leaderboard(back: () => void) {
+    this.go(new LeaderboardScreen(this, back));
+  }
+
+  private lastBoard: Board | null = null;
+  private syncing: Promise<void> | null = null;
+
+  /** Send finished shop days to the leaderboard (quietly; retried later if offline). */
+  syncLeaderboard(): Promise<void> {
+    if (this.syncing) return this.syncing;
+    if (!this.save.shop.name || !this.save.shop.pending.length) return Promise.resolve();
+    this.setSave(ensureShopIdentity(this.save, { id: () => crypto.randomUUID(), secret: () => uid() + uid() + uid() }));
+    this.syncing = submitPending(this.save)
+      .then((r) => {
+        // Merge: keep anything that changed while we were sending.
+        const sentIds = new Set(this.save.shop.pending.map((p) => p.payoutId).filter((id) => !r.save.shop.pending.some((q) => q.payoutId === id)));
+        this.setSave({ ...this.save, shop: { ...this.save.shop, pending: this.save.shop.pending.filter((p) => !sentIds.has(p.payoutId)) } });
+        if (r.board) this.lastBoard = r.board;
+      })
+      .finally(() => {
+        this.syncing = null;
+        this.screen?.update?.();
+      });
+    return this.syncing;
+  }
+
+  fetchBoard(kind: BoardKind): Promise<Board | null> {
+    return loadBoard(kind, this.save.shop.id);
+  }
+
+  /** One line about the shop's leaderboard place, for the results screen. */
+  rankLine(): string {
+    const shop = this.save.shop;
+    if (this.syncing) return 'Sending today to Top Smoothie Shops…';
+    if (shop.pending.length) return 'Today will reach Top Smoothie Shops next time you are online.';
+    const me = this.lastBoard?.me;
+    if (!me) return '';
+    const parts = [`#${me.profitRank} for cash flow`];
+    if (me.ratingRank) parts.unshift(`#${me.ratingRank} for rating`);
+    else parts.push(`${Math.max(0, 10 - me.reviews)} more reviews to be ranked for rating`);
+    return `🏆 Top Smoothie Shops: ${parts.join(' · ')}`;
+  }
+
+  startRelaxed() {
     this.dropClient();
     const shift = createShift({ shiftId: uid('solo-'), seed: Math.floor(Math.random() * 2 ** 31), guided: !this.save.tutorialDone });
     const session = new LocalSession(shift, this.save.equipped);
@@ -293,12 +380,13 @@ export class App {
     }
     // results
     const payout = room.shift?.payout ?? null;
-    this.credit(payout);
+    const isHost = room.players.find((p) => p.seat === room.you)?.host ?? false;
+    if (this.credit(payout, isHost).fresh && payout?.shop && isHost) void this.syncLeaderboard();
     if (this.onlineKind === 'results') return this.screen?.update?.();
     const show = () => {
       if (this.client !== client || client.room?.phase !== 'results') return;
       this.onlineKind = 'results';
-      this.go(new ResultsScreen(this, payout!, client, null));
+      this.go(new ResultsScreen(this, payout!, client, null, isHost, room.shopName));
     };
     if (this.onlineKind === 'play') {
       window.clearTimeout(this.resultsTimer);
@@ -307,9 +395,11 @@ export class App {
   }
 
   private roomEnded(reason: RoomEndReason, message: string, payout: Payout | null) {
+    const wasHost = this.client?.seat === 0;
+    const shopName = this.client?.room?.shopName ?? null;
     this.client = null;
     this.onlineKind = null;
-    if (payout) this.credit(payout);
+    if (payout && this.credit(payout, wasHost).fresh && payout.shop && wasHost) void this.syncLeaderboard();
     const titles: Partial<Record<RoomEndReason, string>> = {
       'partner-left': 'Your partner left',
       'partner-timeout': 'Shift ended early',
@@ -320,7 +410,7 @@ export class App {
       replaced: 'Opened somewhere else',
       lost: 'Connection lost',
     };
-    if (payout && payout.completed > 0) this.go(new ResultsScreen(this, payout, null, { title: titles[reason] ?? 'Room closed', message }));
+    if (payout && payout.completed > 0) this.go(new ResultsScreen(this, payout, null, { title: titles[reason] ?? 'Room closed', message }, wasHost, shopName));
     else this.go(new NoticeScreen(this, titles[reason] ?? 'Room closed', message));
   }
 }
@@ -346,6 +436,7 @@ class MenuScreen implements Screen {
       if (a === 'solo') app.startSolo();
       else if (a === 'friends') void app.online();
       else if (a === 'decorate') app.decorate();
+      else if (a === 'board') app.leaderboard(() => app.menu());
       else if (a === 'install') void install.prompt().then(() => this.render());
       else if (a === 'tip-close') {
         dismissHomeTip();
@@ -379,6 +470,7 @@ class MenuScreen implements Screen {
       `<div class="menu-art" style="--plate:url(${asset('title-plate.jpg')})" role="img" aria-label="Capy and his partner cheering at their turquoise smoothie stand"></div>
       ${this.homeTip()}
       <div class="menu-top">
+        <button class="icon-btn trophy" data-action="board" aria-label="Top Smoothie Shops">🏆</button>
         <div class="wallet" aria-label="${s.coins} tips in your wallet">${coinIcon(24)}<b>${s.coins}</b></div>
         ${this.app.muteButton()}
       </div>
@@ -530,8 +622,18 @@ class LobbyScreen implements Screen {
           return client.send({ t: 'swap' });
         case 'station':
           return client.send({ t: 'station', station: t.dataset.station as Station });
-        case 'start':
-          return client.send({ t: 'start', decor: app.save.equipped });
+        case 'start': {
+          const room = client.room;
+          if (room?.mode === 'shop' && !app.save.shop.name) {
+            return app.go(new ShopNameScreen(app, () => app.go(new LobbyScreen(app, client)), () => app.go(new LobbyScreen(app, client))));
+          }
+          const shop = app.save.shop;
+          return client.send({ t: 'start', decor: app.save.equipped, shop: { name: shop.name, day: shop.days + 1, stock: shop.stock } });
+        }
+        case 'mode':
+          return client.send({ t: 'mode', mode: t.dataset.mode as 'relaxed' | 'shop' });
+        case 'restock':
+          return app.go(new RestockScreen(app, { back: () => app.go(new LobbyScreen(app, client)) }));
       }
     });
   }
@@ -576,6 +678,17 @@ class LobbyScreen implements Screen {
           <div class="code" aria-label="Room code ${[...room.code].join(' ')}">${[...room.code].map((c) => `<span>${c}</span>`).join('')}</div>
           <span>${other ? (other.connected ? 'Your partner is here!' : 'Your partner is reconnecting…') : 'Tell your partner this code so they can join.'}</span>
         </section>
+        <section class="mode-row" aria-label="Shift type">
+          ${
+            me.host
+              ? `<div class="tabs-pill" role="radiogroup" aria-label="Shift type">
+                  <button class="chip${room.mode === 'relaxed' ? ' on' : ''}" role="radio" aria-checked="${room.mode === 'relaxed'}" data-action="mode" data-mode="relaxed" data-key="m-relaxed">🌴 Relaxed</button>
+                  <button class="chip${room.mode === 'shop' ? ' on' : ''}" role="radio" aria-checked="${room.mode === 'shop'}" data-action="mode" data-mode="shop" data-key="m-shop">⭐ Run the Shop</button>
+                </div>
+                ${room.mode === 'shop' ? `<p class="mode-note">${esc(this.app.save.shop.name ? shopNameText(this.app.save.shop.name) : 'Your shop')} · Day ${this.app.save.shop.days + 1} · customers get impatient! <button class="btn small" data-action="restock" data-key="restock">🧺 Restock</button></p>` : `<p class="mode-note">No timers, no rush.</p>`}`
+              : `<p class="mode-note"><b>${room.mode === 'shop' ? '⭐ Run the Shop' : '🌴 Relaxed shift'}</b> · ${room.mode === 'shop' ? 'customers get impatient, serve them fast!' : 'no timers, no rush.'}</p>`
+          }
+        </section>
         <section class="seats" aria-label="Choose your station">${seat('blender')}${seat('counter')}</section>
         <div class="row lobby-actions">
           <button class="btn" data-action="swap" data-key="swap">⇄ Swap stations</button>
@@ -599,6 +712,8 @@ class ResultsScreen implements Screen {
     private payout: Payout,
     private client: RoomClient | null,
     private ended: { title: string; message: string } | null,
+    private ownShop = true,
+    private shopName: ShopName | null = null,
   ) {
     this.el.className = 'screen results';
     this.el.style.setProperty('--plate', `url(${asset('results-plate.jpg')})`);
@@ -606,7 +721,10 @@ class ResultsScreen implements Screen {
       const a = (e.target as HTMLElement).closest<HTMLElement>('[data-action]')?.dataset.action;
       if (a === 'again') {
         if (this.client) this.client.send({ t: 'again' });
-        else app.startSolo();
+        else if (this.payout.mode === 'shop') app.runShop();
+        else app.startRelaxed();
+      } else if (a === 'board') {
+        app.leaderboard(() => app.menu());
       } else if (a === 'decorate') {
         if (this.client) void app.leaveRoom(false).then(() => app.decorate());
         else app.decorate();
@@ -618,13 +736,33 @@ class ResultsScreen implements Screen {
   }
   mount() {
     // Credit is idempotent per payout id: re-opening results never pays twice.
-    this.app.credit(this.payout);
+    const fresh = this.app.credit(this.payout, this.ownShop).fresh;
+    if (fresh && this.payout.shop && this.ownShop) void this.app.syncLeaderboard();
     this.update();
     this.el.querySelector<HTMLElement>('.btn.primary')?.focus();
   }
   update() {
     const p = this.payout;
-    const fresh = this.app.credit(p).fresh;
+    const fresh = this.app.credit(p, this.ownShop).fresh;
+    if (p.shop) {
+      patch(
+        this.el,
+        `<div class="results-art" aria-hidden="true"></div>
+        <header class="bar floating"><span></span><span></span>${this.app.muteButton()}</header>
+        <div class="card results-card shop-results" role="dialog" aria-labelledby="rtitle">
+          ${this.ended ? `<p class="ended-note">${esc(this.ended.title)}: ${esc(this.ended.message)}</p>` : ''}
+          ${shopResultsHtml(this.app, p, this.ownShop, this.shopName, this.app.rankLine())}
+          <p class="wallet-line">Wallet: ${coinIcon(18)} <b data-test="wallet">${this.app.save.coins}</b></p>
+          <div class="row">
+            ${this.ended ? '' : `<button class="btn primary big" data-action="again">${this.client ? 'Play Again' : 'Next day ▶'}</button>`}
+            <button class="btn big" data-action="board">🏆 Top Shops</button>
+            <button class="btn big decor-btn" data-action="decorate">Decorate</button>
+          </div>
+          <button class="link-btn" data-action="menu">${this.client ? 'Leave room' : 'Main menu'}</button>
+        </div>`,
+      );
+      return;
+    }
     const stars = p.completed >= p.total ? 3 : p.completed >= p.total / 2 ? 2 : p.completed > 0 ? 1 : 0;
     const title = this.ended?.title ?? (p.early ? 'Shift ended early' : 'Shift complete!');
     patch(

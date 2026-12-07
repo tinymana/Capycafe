@@ -9,12 +9,52 @@ import {
   type DecorSlot,
   type Equipped,
 } from '../shared/decor';
+import type { Payout } from '../shared/rules';
+import {
+  CRATE_PRICE,
+  CRATE_UNITS,
+  MAX_STOCK,
+  RECENT_REVIEWS,
+  STARTER_STOCK,
+  sanitizeStock,
+  validShopName,
+  type ShopName,
+  type Stock,
+} from '../shared/shop';
+import type { IngredientId } from '../shared/data';
 
 export const SAVE_KEY = 'capycafe.save';
 export const BACKUP_KEY = 'capycafe.save.backup';
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 /** Older claimed payout ids are dropped after this many; plenty for replay protection. */
 export const MAX_CLAIMED = 200;
+
+/** A day's result waiting to be sent to the Top Smoothie Shops leaderboard. */
+export interface PendingDay {
+  payoutId: string;
+  day: number;
+  served: number;
+  left: number;
+  stars: number[];
+  profit: number;
+}
+
+/** "Run the Shop" progress on this device. */
+export interface ShopProfile {
+  /** Leaderboard identity: a random id and a secret only this device knows. */
+  id: string | null;
+  secret: string | null;
+  name: ShopName | null;
+  days: number;
+  served: number;
+  left: number;
+  /** The most recent review stars; their average is the shop's rating. */
+  stars: number[];
+  stock: Stock;
+  totalProfit: number;
+  bestDay: number;
+  pending: PendingDay[];
+}
 
 export interface SaveData {
   version: typeof SAVE_VERSION;
@@ -26,6 +66,7 @@ export interface SaveData {
   muted: boolean;
   /** Background music on (separate from sound effects). */
   music: boolean;
+  shop: ShopProfile;
   stats: { shifts: number; orders: number; tipsEarned: number };
 }
 
@@ -44,16 +85,34 @@ export function defaultSave(): SaveData {
     tutorialDone: false,
     muted: false,
     music: true,
+    shop: defaultShop(),
     stats: { shifts: 0, orders: 0, tipsEarned: 0 },
   };
 }
 
+export function defaultShop(): ShopProfile {
+  return {
+    id: null,
+    secret: null,
+    name: null,
+    days: 0,
+    served: 0,
+    left: 0,
+    stars: [],
+    stock: { ...STARTER_STOCK },
+    totalProfit: 0,
+    bestDay: 0,
+    pending: [],
+  };
+}
+
 /**
- * Step-by-step upgrades from older save versions. Version 1 is the first
- * shipped format, so the table is empty; add `n: (raw) => rawAtVersionNPlus1`
- * entries when the format changes.
+ * Step-by-step upgrades from older save versions: `n: (raw) => raw at version n + 1`.
  */
-export const MIGRATIONS: Record<number, (raw: Record<string, unknown>) => Record<string, unknown>> = {};
+export const MIGRATIONS: Record<number, (raw: Record<string, unknown>) => Record<string, unknown>> = {
+  // v2 (Run the Shop): every existing café gets a shop with one crate of each supply.
+  1: (raw) => ({ ...raw, version: 2, music: raw.music !== false, shop: defaultShop() }),
+};
 
 function int(value: unknown, fallback: number): number {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? Math.floor(value) : fallback;
@@ -100,6 +159,7 @@ export function migrateSave(
     tutorialDone: obj.tutorialDone === true,
     muted: obj.muted === true,
     music: obj.music !== false,
+    shop: sanitizeShop(obj.shop),
     stats: {
       shifts: int(statsRaw.shifts, 0),
       orders: int(statsRaw.orders, 0),
@@ -107,6 +167,33 @@ export function migrateSave(
     },
   };
   return { save, status };
+}
+
+function sanitizeShop(raw: unknown): ShopProfile {
+  const base = defaultShop();
+  if (!raw || typeof raw !== 'object') return base;
+  const o = raw as Record<string, unknown>;
+  const str = (v: unknown, max: number) => (typeof v === 'string' && v.length > 0 && v.length <= max ? v : null);
+  const stars = Array.isArray(o.stars) ? o.stars.filter((n): n is number => Number.isInteger(n) && n >= 1 && n <= 5).slice(-RECENT_REVIEWS) : [];
+  const pending = Array.isArray(o.pending)
+    ? o.pending.filter(
+        (p): p is PendingDay =>
+          !!p && typeof p === 'object' && typeof (p as PendingDay).payoutId === 'string' && Array.isArray((p as PendingDay).stars),
+      ).slice(-20)
+    : [];
+  return {
+    id: str(o.id, 64),
+    secret: str(o.secret, 128),
+    name: validShopName(o.name) ? o.name : null,
+    days: int(o.days, 0),
+    served: int(o.served, 0),
+    left: int(o.left, 0),
+    stars,
+    stock: sanitizeStock(o.stock, base.stock),
+    totalProfit: typeof o.totalProfit === 'number' && Number.isFinite(o.totalProfit) ? Math.round(o.totalProfit) : 0,
+    bestDay: typeof o.bestDay === 'number' && Number.isFinite(o.bestDay) ? Math.round(o.bestDay) : 0,
+    pending,
+  };
 }
 
 export function loadSave(store: KeyValueStore): SaveData {
@@ -178,26 +265,89 @@ export function unequip(save: SaveData, slot: DecorSlot): SaveData {
   return { ...save, equipped };
 }
 
-/** Credit a shift payout exactly once per payout id. */
+/**
+ * Credit a shift payout exactly once per payout id. In shop mode the shop's owner (solo, or
+ * the co-op host) also records the day: reviews, supplies used, profit, and a leaderboard entry.
+ */
 export function creditPayout(
   save: SaveData,
-  payoutId: string,
-  tips: number,
-  completed: number,
+  payout: Pick<Payout, 'payoutId' | 'tips' | 'completed'> & { shop?: Payout['shop'] },
+  opts: { ownShop?: boolean } = {},
 ): { save: SaveData; credited: boolean } {
+  const payoutId = payout.payoutId;
   if (!payoutId || save.claimedPayouts.includes(payoutId)) return { save, credited: false };
-  const amount = Math.max(0, Math.floor(tips));
+  const amount = Math.max(0, Math.floor(payout.tips));
+  let shop = save.shop;
+  const day = payout.shop;
+  if (day && opts.ownShop !== false) {
+    const stock = { ...shop.stock };
+    for (const i of Object.keys(stock) as IngredientId[]) stock[i] = Math.max(0, stock[i] - (day.stockUsed[i] ?? 0));
+    shop = {
+      ...shop,
+      days: shop.days + 1,
+      served: shop.served + day.served,
+      left: shop.left + day.left,
+      stars: [...shop.stars, ...day.stars].slice(-RECENT_REVIEWS),
+      stock,
+      totalProfit: shop.totalProfit + day.profit,
+      bestDay: Math.max(shop.bestDay, day.profit),
+      pending: [
+        ...shop.pending,
+        { payoutId, day: day.day, served: day.served, left: day.left, stars: day.stars, profit: day.profit },
+      ].slice(-20),
+    };
+  }
   return {
     credited: true,
     save: {
       ...save,
       coins: save.coins + amount,
       claimedPayouts: [...save.claimedPayouts, payoutId].slice(-MAX_CLAIMED),
+      shop,
       stats: {
         shifts: save.stats.shifts + 1,
-        orders: save.stats.orders + Math.max(0, completed),
+        orders: save.stats.orders + Math.max(0, payout.completed),
         tipsEarned: save.stats.tipsEarned + amount,
       },
     },
   };
+}
+
+export type CrateResult = { ok: true; save: SaveData } | { ok: false; reason: 'not-enough-coins' | 'full' };
+
+/** Buy one crate of an ingredient for the shop. */
+export function buyCrate(save: SaveData, ing: IngredientId): CrateResult {
+  const price = CRATE_PRICE[ing];
+  if (save.shop.stock[ing] + CRATE_UNITS > MAX_STOCK) return { ok: false, reason: 'full' };
+  if (save.coins < price) return { ok: false, reason: 'not-enough-coins' };
+  return {
+    ok: true,
+    save: { ...save, coins: save.coins - price, shop: { ...save.shop, stock: { ...save.shop.stock, [ing]: save.shop.stock[ing] + CRATE_UNITS } } },
+  };
+}
+
+/** Capy's piggy bank: a free crate of everything when the shop is broke and can't make anything. */
+export function needsRescue(save: SaveData, cheapestCrate = Math.min(...Object.values(CRATE_PRICE))): boolean {
+  const s = save.shop.stock;
+  const canMakeSomething = s.strawberry && s.mango; // Berry Mango Splash needs just two things
+  return save.coins < cheapestCrate && !canMakeSomething && !Object.values(s).some((n) => n >= 3);
+}
+
+export function rescue(save: SaveData): SaveData {
+  if (!needsRescue(save)) return save;
+  return { ...save, shop: { ...save.shop, stock: { ...STARTER_STOCK } } };
+}
+
+export function setShopName(save: SaveData, name: ShopName): SaveData {
+  return validShopName(name) ? { ...save, shop: { ...save.shop, name } } : save;
+}
+
+/** Give the shop its leaderboard id and secret the first time it needs them. */
+export function ensureShopIdentity(save: SaveData, make: { id: () => string; secret: () => string }): SaveData {
+  if (save.shop.id && save.shop.secret) return save;
+  return { ...save, shop: { ...save.shop, id: save.shop.id ?? make.id(), secret: save.shop.secret ?? make.secret() } };
+}
+
+export function dropPending(save: SaveData, payoutId: string): SaveData {
+  return { ...save, shop: { ...save.shop, pending: save.shop.pending.filter((p) => p.payoutId !== payoutId) } };
 }

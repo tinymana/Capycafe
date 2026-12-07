@@ -66,6 +66,7 @@ async function greetAll(p) {
   const p = await ctx.newPage();
   await p.goto(GAME);
   await p.getByRole('button', { name: 'Play Solo' }).click();
+  await p.getByRole('button', { name: /Relaxed Shift/ }).click();
   await greetAll(p);
   await p.locator('[data-action="tab"][data-station="blender"]').click();
   const ticket = p.locator('[data-action="ticket"]').first();
@@ -97,6 +98,7 @@ async function greetAll(p) {
   await p.waitForTimeout(600);
   await p.screenshot({ path: `${TMP}/phone-menu.png` });
   await p.getByRole('button', { name: 'Play Solo' }).tap();
+  await p.getByRole('button', { name: /Relaxed Shift/ }).tap();
   await p.waitForTimeout(500);
   await p.screenshot({ path: `${TMP}/phone-guided.png` });
   await p.locator('.customer-btn').first().tap({ force: true });

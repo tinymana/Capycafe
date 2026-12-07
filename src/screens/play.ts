@@ -5,6 +5,7 @@ import { CUSTOMERS, INGREDIENTS, INGREDIENT_IDS, RECIPES, type IngredientId } fr
 import {
   BLEND_MS,
   applyAction,
+  patienceLeft,
   stationStatus,
   stationWork,
   visibleOrders,
@@ -15,6 +16,7 @@ import {
   type ShiftState,
   type Station,
 } from '../../shared/rules';
+import { reviewLine } from '../../shared/shop';
 import type { App, Screen } from '../app';
 import { avatar, bellIcon, blenderIcon, cafeScene, coinIcon, counterIcon, cupIcon, ingredientIcon } from '../art';
 import { audio } from '../audio';
@@ -77,6 +79,8 @@ export class PlayScreen implements Screen {
     this.el.addEventListener('pointerdown', this.onPointerDown);
     this.unsub = session.subscribe(this.onChange);
     this.ticker = window.setInterval(() => this.tick(), 200);
+    document.addEventListener('visibilitychange', this.onHidden);
+    if (session.shift().mode === 'shop') this.el.classList.add('is-shop');
   }
 
   mount() {
@@ -85,7 +89,13 @@ export class PlayScreen implements Screen {
     this.el.querySelector<HTMLElement>('.customer-btn, .ticket, .ing')?.focus({ preventScroll: true });
   }
 
+  private onHidden = () => {
+    // Customers wait while you're away from a solo shop shift.
+    if (document.visibilityState === 'hidden' && this.session.canPause) this.session.pause();
+  };
+
   destroy() {
+    document.removeEventListener('visibilitychange', this.onHidden);
     awake.off();
     window.clearInterval(this.ticker);
     window.clearTimeout(this.hintTimer);
@@ -134,6 +144,14 @@ export class PlayScreen implements Screen {
         case 'arrived':
           window.setTimeout(() => audio.play('arrive'), 700);
           break;
+        case 'left': {
+          audio.play('oops');
+          haptic('oops');
+          const line = reviewLine(1, `${this.session.shift().shiftId}:${e.orderId}`, e.customerId);
+          this.leavePop(e.orderId, `${CUSTOMERS[e.customerId].name} left`, line);
+          if (this.selectedDrink && !this.session.shift().tray.some((d) => d.id === this.selectedDrink)) this.selectedDrink = null;
+          break;
+        }
         case 'blended':
           if (!byMe) {
             const recipe = RECIPES[this.session.shift().tray.find((d) => d.id === e.drinkId)?.recipeId ?? 'mango-tango'];
@@ -144,7 +162,12 @@ export class PlayScreen implements Screen {
         case 'served': {
           audio.play('coin');
           haptic('coin');
-          this.coinBurst(e.orderId, e.tip, CUSTOMERS[e.customerId].thanks);
+          this.coinBurst(
+            e.orderId,
+            e.tip,
+            e.stars ? reviewLine(e.stars, `${this.session.shift().shiftId}:${e.orderId}`, e.customerId) : CUSTOMERS[e.customerId].thanks,
+            e.stars,
+          );
           if (!this.app.save.tutorialDone) {
             this.app.updateSave((s) => ({ ...s, tutorialDone: true }));
             this.say('You did it! Keep the smoothies coming.', 'yay', 3500);
@@ -237,6 +260,13 @@ export class PlayScreen implements Screen {
         return this.switchTab(t.dataset.station as Station);
       case 'leave':
         return this.opts.onLeave();
+      case 'pause':
+        this.session.pause();
+        return this.render();
+      case 'resume':
+        this.session.resume();
+        audio.play('tap');
+        return this.render();
       case 'customer':
         return this.customerTap(t.dataset.order!);
       case 'bell':
@@ -377,6 +407,7 @@ export class PlayScreen implements Screen {
     if (this.session.paused()) dirty = true;
     if (this.session.mode === 'online') dirty = true; // partner status labels
     if (dirty) this.render();
+    else this.updatePatience();
   }
 
   // -------------------------------------------------------------------------
@@ -407,18 +438,42 @@ export class PlayScreen implements Screen {
     if (guide) this.el.querySelector(guide.target)?.classList.add('guide-target');
     for (const o of visibleOrders(s)) this.seen.add(o.id);
     this.el.querySelectorAll<HTMLElement>('.customer[data-order]').forEach((c) => this.lastRects.set(c.dataset.order!, c.getBoundingClientRect()));
+    this.updatePatience();
+  }
+
+  /** Patience rings and bars change every frame, so they're set directly instead of re-rendered. */
+  private updatePatience() {
+    const s = this.shift();
+    if (s.mode !== 'shop') return;
+    const now = this.session.now();
+    this.el.querySelectorAll<HTMLElement>('[data-patience]').forEach((el) => {
+      const o = s.orders.find((x) => x.id === el.dataset.patience);
+      if (!o) return;
+      const p = patienceLeft(o, now);
+      el.style.setProperty('--p', p.toFixed(3));
+      const mood = p > 0.6 ? 'happy' : p > 0.35 ? 'ok' : p > 0.15 ? 'worried' : 'cross';
+      if (el.dataset.mood !== mood) {
+        el.dataset.mood = mood;
+        const face = el.querySelector('.mood');
+        if (face) face.textContent = { happy: '😊', ok: '🙂', worried: '😟', cross: '😠' }[mood];
+      }
+    });
   }
 
   private renderTop(s: ShiftState, now: number): string {
-    const pct = Math.round((s.completed / s.totalOrders) * 100);
+    const done = s.completed + s.left;
+    const pct = Math.round((done / s.totalOrders) * 100);
     const me = this.session.mode === 'online' ? this.stations()[0] : null;
+    const shop = s.mode === 'shop';
     return `
       <button class="icon-btn back" data-action="leave" data-key="leave" aria-label="Leave shift">‹</button>
+      ${this.session.canPause ? `<button class="icon-btn pause-btn" data-action="pause" data-key="pause" aria-label="Pause">⏸</button>` : ''}
       <div class="hud">
-        <div class="hud-orders" aria-label="${s.completed} of ${s.totalOrders} orders served">
-          <span class="hud-label">Orders</span>
+        <div class="hud-orders" aria-label="${s.completed} of ${s.totalOrders} customers served${s.left ? `, ${s.left} left` : ''}">
+          <span class="hud-label">${shop ? `Day ${s.day}` : 'Orders'}</span>
           <span class="meter"><span style="width:${pct}%"></span></span>
-          <b>${s.completed}/${s.totalOrders}</b>
+          <b>${done}/${s.totalOrders}</b>
+          ${s.left ? `<em class="left-count" aria-hidden="true">😠${s.left}</em>` : ''}
         </div>
         <div class="hud-tips" data-tips aria-label="${s.tips} tips this shift">${coinIcon(24)}<b>${s.tips}</b></div>
         ${me ? `<div class="hud-me">You: ${me === 'blender' ? blenderIcon(18) : counterIcon(18)} ${STATION_LABEL[me]} · <span>${esc(stationStatus(s, me, now).label)}</span></div>` : ''}
@@ -443,9 +498,10 @@ export class PlayScreen implements Screen {
             : `<span class="bubble">${cupIcon(r.color, 26)}<span class="bubble-text"><b>${esc(r.name)}</b><span class="mini-ings">${r.ingredients.map((i) => ingredientIcon(i, 22)).join('')}</span></span>${o.status === 'blended' ? `<em class="ready-chip">${s.tray.some((d) => d.orderId === o.id && d.readyAt > this.session.now() + 250) ? 'Blending…' : 'Ready!'}</em>` : ''}</span>`;
         const label =
           o.status === 'arriving' ? `Greet ${c.name}` : `${this.selectedDrink ? 'Serve' : 'Customer'} ${c.name}, wants ${r.name}`;
+        const ring = s.mode === 'shop' ? `<span class="pat" data-patience="${o.id}" aria-hidden="true"><span class="pat-ring"></span><span class="mood">😊</span></span>` : '';
         return `<div class="customer slot-${slot}${enter}${flash}${target}" data-order="${o.id}">
           <button class="customer-btn" data-action="customer" data-order="${o.id}" data-key="cust-${o.id}" aria-label="${esc(label)}">
-            ${avatar(o.customerId, 'big')}
+            <span class="av-wrap">${ring}${avatar(o.customerId, 'big')}</span>
             <span class="cust-name">${esc(c.name)}</span>
             ${bubble}
           </button>
@@ -479,6 +535,7 @@ export class PlayScreen implements Screen {
         ${avatar(o.customerId)}
         <span class="t-text"><b>${esc(r.name)}</b><span class="mini-ings">${r.ingredients.map((i) => ingredientIcon(i, 26)).join('')}</span></span>
         ${active ? '<span class="t-flag">Making</span>' : done ? '<span class="t-flag ok">In tray ✓</span>' : ''}
+        ${this.shift().mode === 'shop' && !done ? `<span class="t-pat" data-patience="${o.id}"><span class="mood" aria-hidden="true">😊</span></span>` : ''}
       </button>
       ${this.session.mode === 'online' && !done ? `<button class="bell-btn small" data-action="bell" data-order="${o.id}" data-key="bell-t-${o.id}" aria-label="Ring the bell for ${esc(c.name)}">${bellIcon(18)}</button>` : ''}
     </div>`;
@@ -499,8 +556,11 @@ export class PlayScreen implements Screen {
     const tiles = INGREDIENT_IDS.map((id) => {
       const ing = INGREDIENTS[id];
       const on = inJar.includes(id);
-      return `<button class="ing${on ? ' on' : ''}" style="--c:${ing.color}" data-action="ing" data-ing="${id}" data-key="ing-${id}" aria-pressed="${on}" aria-label="${ing.name}${on ? ', in the blender' : ''}">
+      const left = s.stock ? s.stock[id] : null;
+      const out = left !== null && left < 1 && !on;
+      return `<button class="ing${on ? ' on' : ''}${out ? ' out' : ''}" style="--c:${ing.color}" data-action="ing" data-ing="${id}" data-key="ing-${id}" aria-pressed="${on}" aria-label="${ing.name}${on ? ', in the blender' : ''}${left !== null ? `, ${left} left` : ''}">
         ${ingredientIcon(id, 46)}<span>${ing.name}</span>${on ? '<i class="check" aria-hidden="true">✓</i>' : ''}<kbd aria-hidden="true">${ing.key}</kbd>
+        ${left !== null ? `<em class="stock${left <= 2 ? ' low' : ''}" aria-hidden="true">${out ? 'Out' : `×${left}`}</em>` : ''}
       </button>`;
     }).join('');
     return `
@@ -580,6 +640,16 @@ export class PlayScreen implements Screen {
   private renderOverlay(): string {
     const p = this.session.paused();
     if (!p) return '';
+    if (p.who === 'solo') {
+      return `<div class="overlay" role="dialog" aria-label="Paused">
+        <div class="card">
+          <h2>Paused</h2>
+          <p>The customers are waiting patiently.</p>
+          <div class="row"><button class="btn primary big" data-action="resume" data-key="resume">▶ Keep going</button></div>
+          <button class="link-btn" data-action="leave" data-key="pause-leave">Leave shift</button>
+        </div>
+      </div>`;
+    }
     const left = p.until ? formatCountdown(p.until - this.session.now()) : '';
     const text =
       p.who === 'me'
@@ -627,7 +697,20 @@ export class PlayScreen implements Screen {
     return null;
   }
 
-  private coinBurst(orderId: string, tip: number, thanks: string) {
+  private leavePop(orderId: string, title: string, line: string) {
+    const from = this.lastRects.get(orderId);
+    if (!from) return;
+    const host = this.el.getBoundingClientRect();
+    const pop = document.createElement('div');
+    pop.className = 'thanks-pop review bad';
+    pop.style.left = `${from.left + from.width / 2 - host.left}px`;
+    pop.style.top = `${from.top + from.height * 0.35 - host.top}px`;
+    pop.innerHTML = `<b>${esc(title)}</b><span class="stars" aria-label="1 star">★<i>★★★★</i></span><span>${esc(line)}</span>`;
+    this.fx.appendChild(pop);
+    window.setTimeout(() => pop.remove(), 2600);
+  }
+
+  private coinBurst(orderId: string, tip: number, thanks: string, stars?: number) {
     const from = this.lastRects.get(orderId);
     const to = this.el.querySelector('[data-tips]')?.getBoundingClientRect();
     if (!from) return;
@@ -638,7 +721,10 @@ export class PlayScreen implements Screen {
     pop.className = 'thanks-pop';
     pop.style.left = `${sx}px`;
     pop.style.top = `${sy}px`;
-    pop.innerHTML = `<b>+${tip}</b> ${coinIcon(22)}<span>${esc(thanks)}</span>`;
+    pop.innerHTML = stars
+      ? `<b>+${tip}</b> ${coinIcon(22)}<span class="stars" aria-label="${stars} stars">${'★'.repeat(stars)}<i>${'★'.repeat(5 - stars)}</i></span><span>${esc(thanks)}</span>`
+      : `<b>+${tip}</b> ${coinIcon(22)}<span>${esc(thanks)}</span>`;
+    if (stars) pop.classList.add('review');
     this.fx.appendChild(pop);
     window.setTimeout(() => pop.remove(), 1600);
     if (!to || prefersReducedMotion()) return;

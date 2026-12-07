@@ -1,5 +1,6 @@
 // Layout smoke test: key controls stay on screen and nothing scrolls sideways.
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { startRelaxed } from './helpers';
 
 const VIEWPORTS = {
   'iphone-se': { width: 375, height: 667 },
@@ -39,7 +40,7 @@ for (const [name, viewport] of Object.entries(VIEWPORTS)) {
     await noSideScroll(page, 'menu');
     await page.screenshot({ path: `e2e/screenshots/${name}-menu.png` });
 
-    await page.getByRole('button', { name: 'Play Solo' }).click();
+    await startRelaxed(page);
     const customer = page.locator('.customer-btn').first();
     await inViewport(page, customer, 'first customer');
     await page.screenshot({ path: `e2e/screenshots/${name}-counter.png` });

@@ -1,5 +1,6 @@
 // Touch play on emulated phones and tablets (Chromium with the device's size, pixel ratio and touch).
 import { devices, expect, test, type Page } from '@playwright/test';
+import { startRelaxed } from './helpers';
 
 function device(name: string) {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -8,7 +9,7 @@ function device(name: string) {
 }
 
 async function guidedOrderByTouch(page: Page) {
-  await page.getByRole('button', { name: 'Play Solo' }).tap();
+  await startRelaxed(page, 'tap');
   await page.locator('.customer-btn').first().tap();
   await page.locator('[data-action="tab"][data-station="blender"]').tap();
   await page.locator('[data-ing="strawberry"]').tap();

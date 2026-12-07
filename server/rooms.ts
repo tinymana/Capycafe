@@ -16,7 +16,8 @@ import {
   type ServerErrorCode,
   type ServerMsg,
 } from '../shared/protocol';
-import { applyAction, createShift, endShiftEarly, type GameAction, type ShiftState, type Station } from '../shared/rules';
+import { applyAction, createShift, endShiftEarly, shiftClock, tickShift, type GameAction, type ShiftMode, type ShiftState, type Station } from '../shared/rules';
+import { sanitizeStock, validShopName, emptyStock, type ShopName } from '../shared/shop';
 
 export interface Conn {
   id: string;
@@ -42,6 +43,10 @@ interface Room {
   decor: Equipped;
   paused: { seat: Seat; until: number } | null;
   shiftNumber: number;
+  mode: ShiftMode;
+  shopName: ShopName | null;
+  /** When the current pause began, to freeze customer patience. */
+  pausedAt: number | null;
   createdAt: number;
   lastActive: number;
 }
@@ -122,7 +127,9 @@ export class RoomManager {
       case 'swap':
         return this.swap(conn);
       case 'start':
-        return this.start(conn, msg.decor);
+        return this.start(conn, msg.decor, msg.shop);
+      case 'mode':
+        return this.setMode(conn, msg.mode);
       case 'again':
         return this.again(conn);
       case 'act':
@@ -144,6 +151,7 @@ export class RoomManager {
     player.conn = null;
     if (room.phase === 'playing' && room.shift && !room.shift.ended && !room.paused) {
       room.paused = { seat: player.seat, until: this.now() + this.opts.pauseMs };
+      room.pausedAt = this.now();
     }
     this.broadcastRoom(room);
   }
@@ -169,6 +177,20 @@ export class RoomManager {
     }
   }
 
+  /** Run the shop-mode clock: impatient customers leave and new ones walk up. Call a few times a second. */
+  tickShifts(): void {
+    const now = this.now();
+    for (const room of this.rooms.values()) {
+      if (room.phase !== 'playing' || !room.shift || room.paused) continue;
+      const r = tickShift(room.shift, now);
+      if (!r) continue;
+      room.shift = r.state;
+      if (r.state.ended) room.phase = 'results';
+      this.touch(room);
+      this.broadcast(room, { t: 'events', events: r.events, by: 0 });
+    }
+  }
+
   shutdown(): void {
     for (const room of [...this.rooms.values()]) {
       this.close(room, 'server-shutdown', 'The café server is restarting. Please start a new room.', null);
@@ -191,6 +213,9 @@ export class RoomManager {
       decor: sanitizeEquipped(msg.decor),
       paused: null,
       shiftNumber: 0,
+      mode: 'relaxed',
+      shopName: null,
+      pausedAt: null,
       createdAt: now,
       lastActive: now,
     };
@@ -247,6 +272,11 @@ export class RoomManager {
       const other = room.players[player.seat === 0 ? 1 : 0];
       room.paused = other?.conn ? null : { seat: other!.seat, until: room.paused.until };
     }
+    if (!room.paused && room.pausedAt !== null) {
+      // Customers waited patiently while the shift was paused.
+      if (room.shift) room.shift = shiftClock(room.shift, this.now() - room.pausedAt);
+      room.pausedAt = null;
+    }
     room.lastActive = this.now();
     conn.send({ t: 'welcome', code: room.code, token: player.token, seat: player.seat });
     this.broadcastRoom(room);
@@ -281,7 +311,17 @@ export class RoomManager {
     this.touch(room);
   }
 
-  private start(conn: Conn, decor: Equipped): void {
+  private setMode(conn: Conn, mode: ShiftMode): void {
+    const ctx = this.ctx(conn);
+    if (!ctx) return;
+    if (!ctx.player.host) return this.error(conn, 'not-host', 'The host picks the shift type.');
+    if (ctx.room.phase === 'playing') return this.error(conn, 'wrong-phase', 'Change the shift type between shifts.');
+    if (mode !== 'relaxed' && mode !== 'shop') return this.error(conn, 'bad-request', 'Unknown shift type.');
+    ctx.room.mode = mode;
+    this.touch(ctx.room);
+  }
+
+  private start(conn: Conn, decor: Equipped, shop?: { name: unknown; day: unknown; stock: unknown }): void {
     const ctx = this.ctx(conn);
     if (!ctx) return;
     const { room, player } = ctx;
@@ -292,11 +332,19 @@ export class RoomManager {
       return this.error(conn, 'need-two-players', 'You need a partner on the other station to start.');
     }
     room.decor = sanitizeEquipped(decor);
+    const shopMode = room.mode === 'shop';
+    const day = shopMode && typeof shop?.day === 'number' && Number.isFinite(shop.day) ? Math.max(1, Math.min(999, Math.floor(shop.day))) : 1;
+    room.shopName = shopMode && validShopName(shop?.name) ? shop!.name as ShopName : null;
     room.shift = createShift({
       shiftId: `${room.code}-${room.shiftNumber + 1}-${this.randomToken().slice(0, 8)}`,
       seed: Math.floor(this.random() * 2 ** 31),
       guided: room.shiftNumber === 0,
+      mode: room.mode,
+      day,
+      stock: shopMode ? sanitizeStock(shop?.stock, emptyStock()) : undefined,
+      now: this.now(),
     });
+    room.pausedAt = null;
     room.shiftNumber += 1;
     room.phase = 'playing';
     room.paused = null;
@@ -463,6 +511,8 @@ export class RoomManager {
       shift: room.shift,
       paused: room.paused,
       shiftNumber: room.shiftNumber,
+      mode: room.mode,
+      shopName: room.shopName,
       now: this.now(),
     };
   }

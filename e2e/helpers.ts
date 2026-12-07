@@ -58,3 +58,9 @@ export async function serveDrink(page: Page, drinkFor: string) {
 export async function walletCoins(page: Page): Promise<number> {
   return page.evaluate(() => JSON.parse(localStorage.getItem('capycafe.save') ?? '{"coins":0}').coins as number);
 }
+
+/** Play Solo → Relaxed Shift (the original no-timer shift). */
+export async function startRelaxed(page: Page, how: 'click' | 'tap' = 'click') {
+  await page.getByRole('button', { name: 'Play Solo' })[how]();
+  await page.getByRole('button', { name: /Relaxed Shift/ })[how]();
+}

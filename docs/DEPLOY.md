@@ -35,3 +35,9 @@ Set the repository variable **`CAPYCAFE_ROOM_SERVER_URL`** (Settings → Secrets
 ```
 
 To test an address without redeploying, open the game with `?server=wss://your-room-service.onrender.com`.
+
+## 4. Top Smoothie Shops leaderboard (Supabase)
+
+The leaderboard lives in the studio's existing **tiny-mana-jams** Supabase project (no new paid service). The schema is in `supabase/migrations/20261207000000_capycafe_shops.sql` and is already applied there. The game calls two RPC functions with the project's publishable key (set in `src/leaderboard.ts`): `capycafe_submit_day` and `capycafe_board`. Tables have RLS on and no grants to `anon`, so the functions are the only way in.
+
+To move it to another project: run the migration there and change `SUPABASE_URL` / `SUPABASE_KEY` in `src/leaderboard.ts`. If Supabase is unreachable, finished days stay queued on the device and are sent next time.

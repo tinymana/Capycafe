@@ -1,12 +1,12 @@
 import { expect, test } from '@playwright/test';
-import { blendTicket, greetAll, openTicketIds, serveDrink, tab, walletCoins } from './helpers';
+import { blendTicket, greetAll, openTicketIds, serveDrink, startRelaxed, tab, walletCoins } from './helpers';
 
 test('a complete solo shift with a bad recipe and a wrong customer, then a décor purchase that survives refresh', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Play Solo' }).click();
+  await startRelaxed(page);
 
   // Guided first order: exactly one customer and a coach line.
   await expect(page.locator('.customer')).toHaveCount(1);
@@ -74,7 +74,7 @@ test('a complete solo shift with a bad recipe and a wrong customer, then a déco
 
   // Second shift is not guided and shows two customers at once with the stools in the café.
   await page.getByRole('button', { name: 'Back' }).click();
-  await page.getByRole('button', { name: 'Play Solo' }).click();
+  await startRelaxed(page);
   await expect(page.locator('.customer')).toHaveCount(2);
   await expect(page.locator('.coach.tone-guide')).toHaveCount(0);
   await expect(page.locator('.scene-art svg ellipse[fill="#ff6f61"]').first()).toBeAttached();
@@ -82,18 +82,19 @@ test('a complete solo shift with a bad recipe and a wrong customer, then a déco
 });
 
 test('online mode shows a clear status screen when no room server is configured', async ({ page }) => {
+  await page.route('**/config.json', (r) => r.fulfill({ json: {} }));
   await page.goto('/');
   await page.getByRole('button', { name: 'Play With Friends' }).click();
   await expect(page.getByRole('heading', { name: 'Online rooms are not set up yet' })).toBeVisible();
   await expect(page.locator('.code-input')).toHaveCount(0); // no mock lobby
   await page.getByRole('button', { name: 'Play Solo instead' }).click();
-  await expect(page.locator('.play')).toBeVisible();
+  await expect(page.getByRole('button', { name: /Relaxed Shift/ })).toBeVisible();
 });
 
 test('keyboard can play the guided order', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Play Solo' }).click();
+  await startRelaxed(page);
   await page.keyboard.press('g'); // greet
   await page.keyboard.press('s'); // switch to blender
   await page.keyboard.press('1'); // strawberry

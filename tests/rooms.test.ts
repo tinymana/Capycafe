@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { RECIPES } from '../shared/data';
 import { PROTOCOL_VERSION, type RoomView, type ServerMsg } from '../shared/protocol';
 import { BLEND_MS, type GameAction } from '../shared/rules';
+import { STARTER_STOCK, patienceFor } from '../shared/shop';
 import { RoomManager, type Conn } from '../server/rooms';
 
 class FakeConn implements Conn {
@@ -235,4 +236,39 @@ describe('rooms', () => {
     rooms.handle(c, { t: 'create', v: 0, decor: {} });
     expect(c.last('error')!.code).toBe('version-mismatch');
   });
+
+  it('runs a shop-mode shift: host picks the mode, the server clock makes impatient customers leave', () => {
+    const { host, guest } = setup();
+    rooms.handle(guest, { t: 'mode', mode: 'shop' });
+    expect(guest.last('error')!.code).toBe('not-host');
+    rooms.handle(host, { t: 'mode', mode: 'shop' });
+    expect(guest.room().mode).toBe('shop');
+    rooms.handle(host, { t: 'start', decor: {}, shop: { name: [2, 3, 4], day: 3, stock: { ...STARTER_STOCK, ice: 999 } } });
+    const shift = host.room().shift!;
+    expect(shift.mode).toBe('shop');
+    expect(shift.day).toBe(3);
+    expect(shift.stock!.ice).toBe(60); // clamped
+    expect(guest.room().shopName).toEqual([2, 3, 4]);
+    const first = shift.orders[0];
+    expect(first.deadline).toBe(clock + patienceFor(3));
+    clock = first.deadline!;
+    rooms.tickShifts();
+    expect(host.last('events')!.events).toContainEqual({ type: 'left', orderId: first.id, customerId: first.customerId });
+    expect(guest.room().shift!.orders[0].status).toBe('left');
+  });
+
+  it('freezes customer patience while a partner reconnects', () => {
+    const { host, guest } = setup();
+    rooms.handle(host, { t: 'mode', mode: 'shop' });
+    rooms.handle(host, { t: 'start', decor: {}, shop: { name: null, day: 1, stock: STARTER_STOCK } });
+    const deadline = host.room().shift!.orders[0].deadline!;
+    const token = guest.last('welcome')!.token;
+    rooms.disconnect(guest);
+    clock += 20_000;
+    rooms.tickShifts(); // paused: nothing happens
+    expect(host.room().shift!.orders[0].status).toBe('arriving');
+    rooms.handle(new FakeConn('g2', '2.2.2.2'), { t: 'resume', v, token });
+    expect(host.room().shift!.orders[0].deadline).toBe(deadline + 20_000);
+  });
 });
+

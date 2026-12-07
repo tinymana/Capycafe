@@ -2,6 +2,41 @@
   "_howto": "Newest first. Add an entry at the top each time you push an update; the website reads this file. tag: new | improved | fixed. Written for players, not developers.",
   "notes": [
     {
+      "version": "0.4.0",
+      "date": "2026-12-07",
+      "title": "Run the Shop",
+      "items": [
+        {
+          "tag": "new",
+          "text": "Run the Shop: a new way to play. Name your stand, buy fruit and ice between days, and try to keep every customer smiling."
+        },
+        {
+          "tag": "new",
+          "text": "Patience rings: each customer has a ring that drains from green to red. Say hi to give them a little more time. If it runs out, they leave and post a 1-star review."
+        },
+        {
+          "tag": "new",
+          "text": "Star reviews: fast, correct smoothies earn up to 5 stars and bigger tips. Your shop rating is the average of your last 50 reviews."
+        },
+        {
+          "tag": "new",
+          "text": "Supplies: every smoothie uses fruit or ice from your stock. Restock between days with the same tips you spend on decorations. Run dry and the piggy bank helps you start again."
+        },
+        {
+          "tag": "new",
+          "text": "🏆 Top Smoothie Shops: a leaderboard for the best rating and the most profit. Shop names are picked from friendly word lists, and no names or emails are collected."
+        },
+        {
+          "tag": "improved",
+          "text": "Relaxed Shift is still there, with no timer and no supplies. Shops work in co-op too: the host's shop runs the day."
+        },
+        {
+          "tag": "improved",
+          "text": "Pause button during a shift, and the game pauses itself if you switch apps."
+        }
+      ]
+    },
+    {
       "version": "0.3.1",
       "date": "2026-12-07",
       "title": "Play With Friends is open",

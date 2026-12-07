@@ -3,7 +3,7 @@
 
 import type { Equipped } from '../shared/decor';
 import type { RoomView } from '../shared/protocol';
-import { applyAction, type ActionResult, type GameAction, type GameEvent, type ShiftState, type Station } from '../shared/rules';
+import { applyAction, shiftClock, tickShift, type ActionResult, type GameAction, type GameEvent, type ShiftState, type Station } from '../shared/rules';
 import type { AckResult, RoomClient } from './net';
 
 export interface SessionChange {
@@ -18,7 +18,13 @@ export interface PlaySession {
   now(): number;
   decor(): Equipped;
   partner(): { station: Station | null; connected: boolean } | null;
-  paused(): { until: number; who: 'partner' | 'me' } | null;
+  paused(): { until: number; who: 'partner' | 'me' | 'solo' } | null;
+  /** Solo shop shifts can be paused (the customers wait). */
+  canPause: boolean;
+  pause(): void;
+  resume(): void;
+  /** Co-op: is this player the host (whose shop it is)? */
+  isHost(): boolean;
   dispatch(action: GameAction): Promise<AckResult>;
   subscribe(fn: (change: SessionChange) => void): () => void;
   destroy(): void;
@@ -27,18 +33,47 @@ export interface PlaySession {
 export class LocalSession implements PlaySession {
   mode = 'solo' as const;
   private listeners = new Set<(c: SessionChange) => void>();
+  private pausedAt: number | null = null;
+  private timer: number | undefined;
   constructor(
     private state: ShiftState,
     private equipped: Equipped,
-  ) {}
+  ) {
+    if (state.mode === 'shop') this.timer = window.setInterval(() => this.tick(), 250);
+  }
+  get canPause() {
+    return this.state.mode === 'shop';
+  }
+  isHost() {
+    return true;
+  }
+  private tick() {
+    if (this.pausedAt !== null || this.state.ended) return;
+    const r = tickShift(this.state, this.now());
+    if (!r) return;
+    this.state = r.state;
+    for (const fn of this.listeners) fn({ events: r.events, byMe: false });
+  }
+  pause() {
+    if (!this.canPause || this.pausedAt !== null || this.state.ended) return;
+    this.pausedAt = Date.now();
+    for (const fn of this.listeners) fn({});
+  }
+  resume() {
+    if (this.pausedAt === null) return;
+    this.state = shiftClock(this.state, Date.now() - this.pausedAt);
+    this.pausedAt = null;
+    for (const fn of this.listeners) fn({});
+  }
   shift() {
     return this.state;
   }
   myStations(): Station[] {
     return ['blender', 'counter'];
   }
+  /** The clock stands still while a solo shift is paused. */
   now() {
-    return Date.now();
+    return this.pausedAt ?? Date.now();
   }
   decor() {
     return this.equipped;
@@ -47,7 +82,7 @@ export class LocalSession implements PlaySession {
     return null;
   }
   paused() {
-    return null;
+    return this.pausedAt !== null ? { until: 0, who: 'solo' as const } : null;
   }
   async dispatch(action: GameAction): Promise<AckResult> {
     const r: ActionResult = applyAction(this.state, action, 'both', this.now());
@@ -61,6 +96,7 @@ export class LocalSession implements PlaySession {
     return () => this.listeners.delete(fn);
   }
   destroy() {
+    window.clearInterval(this.timer);
     this.listeners.clear();
   }
 }
@@ -75,6 +111,12 @@ export class OnlineSession implements PlaySession {
       client.on('events', (events, by) => this.emit({ events, byMe: by === client.seat })),
       client.on('status', () => this.emit({})),
     );
+  }
+  canPause = false;
+  pause() {}
+  resume() {}
+  isHost() {
+    return !!this.me()?.host;
   }
   private get room(): RoomView {
     return this.client.room!;
