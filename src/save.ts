@@ -24,6 +24,8 @@ export interface SaveData {
   claimedPayouts: string[];
   tutorialDone: boolean;
   muted: boolean;
+  /** Background music on (separate from sound effects). */
+  music: boolean;
   stats: { shifts: number; orders: number; tipsEarned: number };
 }
 
@@ -41,6 +43,7 @@ export function defaultSave(): SaveData {
     claimedPayouts: [],
     tutorialDone: false,
     muted: false,
+    music: true,
     stats: { shifts: 0, orders: 0, tipsEarned: 0 },
   };
 }
@@ -96,6 +99,7 @@ export function migrateSave(
     claimedPayouts: claimed,
     tutorialDone: obj.tutorialDone === true,
     muted: obj.muted === true,
+    music: obj.music !== false,
     stats: {
       shifts: int(statsRaw.shifts, 0),
       orders: int(statsRaw.orders, 0),

@@ -31,6 +31,10 @@ const STATION_LABEL: Record<Station, string> = { blender: 'Blender', counter: 'C
 
 export class PlayScreen implements Screen {
   el = document.createElement('div');
+  music = 'shift' as const;
+  ambience = true;
+  private readyDrinks = new Set<string>();
+  private wasPaused = false;
   private tab: Station;
   private selectedDrink: string | null = null;
   private hint: { text: string; tone: 'info' | 'oops' | 'yay' } | null = null;
@@ -126,6 +130,9 @@ export class PlayScreen implements Screen {
       switch (e.type) {
         case 'greeted':
           audio.play('greet');
+          break;
+        case 'arrived':
+          window.setTimeout(() => audio.play('arrive'), 700);
           break;
         case 'blended':
           if (!byMe) {
@@ -244,7 +251,7 @@ export class PlayScreen implements Screen {
       case 'ing': {
         const ing = t.dataset.ing as IngredientId;
         const had = this.shift().blender.ingredients.includes(ing);
-        if (this.act({ type: 'toggleIngredient', ingredient: ing })) audio.play(had ? 'remove' : 'add', INGREDIENT_IDS.indexOf(ing));
+        if (this.act({ type: 'toggleIngredient', ingredient: ing })) audio.play(had ? 'remove' : ing === 'ice' ? 'ice' : 'add', INGREDIENT_IDS.indexOf(ing));
         return;
       }
       case 'clear':
@@ -348,6 +355,16 @@ export class PlayScreen implements Screen {
   private tick() {
     const now = this.session.now();
     let dirty = false;
+    // A chime when a smoothie finishes blending and lands in the tray.
+    for (const d of this.session.shift().tray) {
+      if (d.readyAt <= now && !this.readyDrinks.has(d.id)) {
+        if (now - d.readyAt < 1500) audio.play('ready');
+        this.readyDrinks.add(d.id);
+      }
+    }
+    const paused = !!this.session.paused();
+    if (paused && !this.wasPaused) audio.play('pause');
+    this.wasPaused = paused;
     if (this.blendAnim && this.blendAnim.until <= now) {
       this.blendAnim = null;
       dirty = true;

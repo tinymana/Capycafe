@@ -37,6 +37,7 @@ Solo only: `npm run dev`.
 | `npm test` | Unit and integration tests (Vitest) |
 | `npm run test:e2e` | Browser tests (Playwright). Run `npm run build && npm run build:server` first. Needs `npx playwright install chromium` once, or set `PW_CHROME_PATH` to an installed Chrome |
 | `npm run check` | Typecheck, unit tests, both builds |
+| `python3 scripts/prepare-audio.py <folder>` | Rebuild sound effects and music from the ElevenLabs/Suno downloads (needs ffmpeg) |
 | `npm run art:capys` | Re-render the Capy Kart capys and app icons into `public/assets/` (headless Chrome) |
 
 ## Configuring online play
@@ -76,6 +77,6 @@ Online, the server owns the order queue, accepted moves, station ownership and p
 
 ## Controls
 
-Every control is a large tap target or a keyboard-focusable button, and nothing needs dragging. Shortcuts: **S** switch station (solo), **1–6** ingredients, **B** blend, **X** clear, **G** greet, **D** pick up the next drink, **1/2** serve the customer in that spot, **M** mute. Sound starts only after your first tap. Animations are reduced when the device asks for reduced motion.
+Every control is a large tap target or a keyboard-focusable button, and nothing needs dragging. Shortcuts: **S** switch station (solo), **1–6** ingredients, **B** blend, **X** clear, **G** greet, **D** pick up the next drink, **1/2** serve the customer in that spot. **M** sound effects, **N** music. Sound starts only after your first tap. Animations are reduced when the device asks for reduced motion.
 
-Art credits and the asset map are in [docs/ASSETS.md](docs/ASSETS.md).
+Music and sound effects are the CD-supplied Suno songs and ElevenLabs recordings: each screen has its own song, and the 🎵 and 🔊 buttons switch music and effects separately. Art and audio credits and the asset map are in [docs/ASSETS.md](docs/ASSETS.md).

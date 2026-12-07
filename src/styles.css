@@ -68,13 +68,14 @@ svg image {
 .home-tip {
   position: absolute;
   z-index: 3;
-  top: calc(12px + var(--safe-t));
+  top: calc(70px + var(--safe-t));
   left: calc(12px + var(--safe-l));
-  right: calc(136px + var(--safe-r));
+  right: calc(12px + var(--safe-r));
   display: flex;
   align-items: center;
   gap: 8px;
-  max-width: 420px;
+  max-width: 460px;
+  margin-left: auto;
   padding: 6px 6px 6px 12px;
   border: 3px solid var(--ink);
   border-radius: 16px;
@@ -255,6 +256,29 @@ kbd {
   display: grid;
   place-items: center;
   padding: 0;
+}
+
+.audio-btns {
+  display: flex;
+  gap: 8px;
+  flex: none;
+}
+
+.icon-btn.music.off {
+  position: relative;
+  opacity: 0.6;
+}
+
+.icon-btn.music.off::after {
+  content: '';
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  top: 50%;
+  height: 3px;
+  background: var(--ink);
+  transform: rotate(-45deg);
+  border-radius: 2px;
 }
 
 .icon-btn.back {
@@ -641,6 +665,24 @@ kbd {
 .play-top .icon-btn {
   width: 44px;
   height: 44px;
+}
+
+.play-top .audio-btns {
+  gap: 6px;
+}
+
+@media (max-width: 400px) {
+  .play-top {
+    gap: 6px;
+  }
+  .play-top .icon-btn {
+    width: 40px;
+    height: 40px;
+    font-size: 1.15rem;
+  }
+  .hud-orders .hud-label {
+    display: none;
+  }
 }
 
 .hud {

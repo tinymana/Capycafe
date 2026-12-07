@@ -121,6 +121,11 @@ describe('save loading and migration', () => {
     expect(migrateSave({ version: 1 }, { 1: migrations[1] }, 3).status).toBe('reset');
   });
 
+  it('defaults music to on and keeps a player\'s choice to turn it off', () => {
+    expect(migrateSave({ version: SAVE_VERSION }).save.music).toBe(true);
+    expect(migrateSave({ version: SAVE_VERSION, music: false }).save.music).toBe(false);
+  });
+
   it('keeps a backup when the save is corrupt or from a newer version', () => {
     const corrupt = memoryStore({ [SAVE_KEY]: '{not json' });
     expect(loadSave(corrupt)).toEqual(defaultSave());

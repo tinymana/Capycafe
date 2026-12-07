@@ -5,6 +5,7 @@ import { isValidCode, normalizeCode, type RoomView } from '../shared/protocol';
 import { createShift, type Payout, type Station } from '../shared/rules';
 import { avatar, blenderIcon, coinIcon, counterIcon } from './art';
 import { audio } from './audio';
+import { music, type Track } from './music';
 import { awake, dismissHomeTip, homeTipWanted, install, installTouchGuards, isIos } from './mobile';
 import { resolveRoomServer, type RoomServerConfig } from './config';
 import { IntroError, RoomClient, storedRoom, type RoomEndReason } from './net';
@@ -20,6 +21,10 @@ export interface Screen {
   destroy?(): void;
   onKey?(e: KeyboardEvent): boolean;
   update?(): void;
+  /** Song for this screen. */
+  music?: Track;
+  /** Beach ambience under this screen. */
+  ambience?: boolean;
 }
 
 const ICON_PLAY = `<svg viewBox="0 0 32 32" aria-hidden="true"><polygon points="9,5 27,16 9,27" fill="currentColor" stroke="#3b1747" stroke-width="3" stroke-linejoin="round"/></svg>`;
@@ -39,7 +44,8 @@ export class App {
 
   constructor(private root: HTMLElement) {
     this.save = loadSave(localStorage);
-    audio.muted = this.save.muted;
+    audio.setMuted(this.save.muted);
+    music.setEnabled(this.save.music);
     this.toastEl = document.createElement('div');
     this.toastEl.className = 'toast';
     this.toastEl.setAttribute('role', 'status');
@@ -55,13 +61,15 @@ export class App {
     });
     installTouchGuards();
     root.addEventListener('click', (e) => {
-      const t = (e.target as HTMLElement).closest('[data-action="mute"]');
-      if (t) this.toggleMute();
+      const t = (e.target as HTMLElement).closest<HTMLElement>('[data-action="mute"], [data-action="music"]');
+      if (t?.dataset.action === 'mute') this.toggleMute();
+      else if (t?.dataset.action === 'music') this.toggleMusic();
     });
     window.addEventListener('keydown', (e) => {
       if (this.modalEl.firstElementChild) return;
       if ((e.target as HTMLElement).closest('input')) return;
       if (e.key.toLowerCase() === 'm' && !e.metaKey && !e.ctrlKey) return this.toggleMute();
+      if (e.key.toLowerCase() === 'n' && !e.metaKey && !e.ctrlKey) return this.toggleMusic();
       if (this.screen?.onKey?.(e)) e.preventDefault();
     });
     window.addEventListener('storage', (e) => {
@@ -96,6 +104,8 @@ export class App {
     this.screen = screen;
     document.documentElement.classList.toggle('locked', screen.el.classList.contains('play'));
     this.root.replaceChildren(screen.el);
+    music.want(screen.music ?? null);
+    audio.ambience(!!screen.ambience);
     screen.mount?.();
     window.scrollTo(0, 0);
   }
@@ -109,18 +119,33 @@ export class App {
     this.setSave(fn(this.save));
   }
 
+  /** Music and sound toggles, shown together in every screen header. */
   muteButton(): string {
+    return `<span class="audio-btns">${this.musicBtn()}${this.soundBtn()}</span>`;
+  }
+
+  private soundBtn(): string {
     const m = this.save.muted;
-    return `<button class="icon-btn mute" data-action="mute" aria-pressed="${m}" aria-label="${m ? 'Sound off — turn on' : 'Sound on — turn off'}">${m ? '🔇' : '🔊'}</button>`;
+    return `<button class="icon-btn mute" data-action="mute" aria-pressed="${m}" aria-label="${m ? 'Sound effects off — turn on' : 'Sound effects on — turn off'}">${m ? '🔇' : '🔊'}</button>`;
+  }
+
+  private musicBtn(): string {
+    const on = this.save.music;
+    return `<button class="icon-btn music${on ? '' : ' off'}" data-action="music" aria-pressed="${!on}" aria-label="${on ? 'Music on — turn off' : 'Music off — turn on'}">🎵</button>`;
   }
 
   toggleMute() {
     this.updateSave((s) => ({ ...s, muted: !s.muted }));
-    audio.muted = this.save.muted;
+    audio.setMuted(this.save.muted);
     audio.play('tap');
-    this.root.querySelectorAll<HTMLElement>('[data-action="mute"]').forEach((b) => {
-      b.outerHTML = this.muteButton();
-    });
+    this.root.querySelectorAll<HTMLElement>('[data-action="mute"]').forEach((b) => (b.outerHTML = this.soundBtn()));
+  }
+
+  toggleMusic() {
+    this.updateSave((s) => ({ ...s, music: !s.music }));
+    music.setEnabled(this.save.music);
+    audio.play('tap');
+    this.root.querySelectorAll<HTMLElement>('[data-action="music"]').forEach((b) => (b.outerHTML = this.musicBtn()));
   }
 
   toast(message: string) {
@@ -307,11 +332,12 @@ function connectingScreen(text: string): Screen {
   el.className = 'screen center-screen loading-bg';
   el.style.setProperty('--plate', `url(${asset('loading-plate.jpg')})`);
   el.innerHTML = `<div class="card" role="status"><div class="spinner" aria-hidden="true"></div><p>${esc(text)}</p></div>`;
-  return { el };
+  return { el, music: 'lobby' };
 }
 
 class MenuScreen implements Screen {
   el = document.createElement('div');
+  music: Track = 'theme';
   private offInstall: () => void;
   constructor(private app: App) {
     this.el.className = 'screen menu';
@@ -372,6 +398,7 @@ class MenuScreen implements Screen {
 
 class StatusScreen implements Screen {
   el = document.createElement('div');
+  music: Track = 'lobby';
   constructor(
     private app: App,
     problem: 'unconfigured' | 'insecure' | 'invalid' | 'unreachable',
@@ -424,6 +451,7 @@ class StatusScreen implements Screen {
 
 class OnlineHomeScreen implements Screen {
   el = document.createElement('div');
+  music: Track = 'lobby';
   private busy = false;
   constructor(private app: App) {
     this.el.className = 'screen center-screen loading-bg online-home';
@@ -484,6 +512,7 @@ class OnlineHomeScreen implements Screen {
 
 class LobbyScreen implements Screen {
   el = document.createElement('div');
+  music: Track = 'lobby';
   constructor(
     private app: App,
     private client: RoomClient,
@@ -517,11 +546,15 @@ class LobbyScreen implements Screen {
     if (e.key === 'Escape') return void this.app.leaveRoom(false), true;
     return false;
   }
+  private partnerHere: boolean | null = null;
   update() {
     const room = this.client.room;
     if (!room) return;
     const me = room.players.find((p) => p.seat === room.you)!;
     const other = room.players.find((p) => p.seat !== room.you);
+    const here = !!other?.connected;
+    if (this.partnerHere === false && here) audio.play('partner');
+    this.partnerHere = here;
     const ready = !!other && other.connected && me.station && other.station && me.station !== other.station;
     const seat = (station: Station) => {
       const who = room.players.find((p) => p.station === station);
@@ -560,6 +593,7 @@ class LobbyScreen implements Screen {
 
 class ResultsScreen implements Screen {
   el = document.createElement('div');
+  music: Track = 'theme';
   constructor(
     private app: App,
     private payout: Payout,
@@ -618,6 +652,7 @@ class ResultsScreen implements Screen {
 
 class NoticeScreen implements Screen {
   el = document.createElement('div');
+  music: Track = 'lobby';
   constructor(app: App, title: string, message: string) {
     this.el.className = 'screen center-screen loading-bg';
     this.el.style.setProperty('--plate', `url(${asset('loading-plate.jpg')})`);

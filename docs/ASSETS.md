@@ -22,4 +22,37 @@ The café stand, ingredients, cups, coins and all décor items are drawn in code
 
 Placeholder names in the game, which can be changed in `shared/data.ts`: customers **Dottie** (duck), **Shelly** (turtle) and **Bun-Bun** (bunny). The six recipes are Berry Mango Splash, Strawberry Sunrise, Mango Tango, Banana Breeze, Piña Cooler and Coco Berry Cloud.
 
-Fonts: Lilita One and Nunito (SIL OFL), bundled through `@fontsource`. Sound effects are synthesized live with Web Audio, so there are no audio files.
+Fonts: Lilita One and Nunito (SIL OFL), bundled through `@fontsource`.
+
+## Audio
+
+All supplied by the CD and processed by `python3 scripts/prepare-audio.py <folder of downloads>` (needs ffmpeg). Sound effects keep every take (the game plays a random one, never the same twice in a row), are trimmed, levelled to the same peak and saved as mono 96 kbps. Songs are re-encoded to 128 kbps stereo at matched loudness, with trailing silence cut so they loop cleanly.
+
+| Game sound | ElevenLabs file | Takes | Plays when |
+| --- | --- | --- | --- |
+| `tap` | Soft bubbly pop | 4 | Buttons, tabs, picking up a drink |
+| `fruit_drop` / `ice_drop` | Juicy piece of fruit / Two ice cubes | 3 / 4 | Adding fruit / ice to the blender |
+| `fruit_remove` | Quick cartoon pluck | 4 | Taking an ingredient out, Clear |
+| `blend` | Countertop smoothie | 4 | Blend |
+| `drink_ready` | Cheerful sparkle chime | 4 | A smoothie lands in the pickup tray |
+| `customer_arrive` | Small shell wind chime | 4 | A new customer walks up |
+| `greet` | Friendly two-note ukulele | 4 | Greeting a customer |
+| `tip_coins` | Handful of small gold coins | 4 | Serving a drink (tips) |
+| `oops` | Gentle friendly boop | 4 | Wrong recipe, wrong customer |
+| `bell` | Small brass service bell | 4 | Your partner rings the bell |
+| `partner_join` | Happy door chime | 4 | Your partner joins the co-op room |
+| `pause` | Soft descending two-note | 4 | Co-op shift pauses for a reconnect |
+| `shift_complete` | Short celebratory fanfare | 4 | Shift done |
+| `buy` / `equip` | Cash register / Soft wooden thunk | 4 / 4 | Buying / putting out décor |
+| `amb_beach` | Tropical beach cafe (take 3, made into a seamless loop) | 1 | Quietly under shifts and decorating (follows the sound switch) |
+
+If a recording can't load, a small synthesized version plays instead.
+
+| Song | Suno file | Screens |
+| --- | --- | --- |
+| `music/theme.mp3` | Capy Café (vocal theme) | Main menu, results |
+| `music/shift.mp3` | Tropical Cafe Groove | Shifts (solo and co-op) |
+| `music/decorate.mp3` | Lazy Afternoon | Decorate Café |
+| `music/lobby.mp3` | Patiently Plucking | Play With Friends, co-op lobby, connecting |
+
+Music and sound effects have separate switches (🎵 and 🔊), saved on the device.

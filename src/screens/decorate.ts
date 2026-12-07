@@ -9,6 +9,8 @@ import { esc, patch } from '../util';
 
 export class DecorateScreen implements Screen {
   el = document.createElement('div');
+  music = 'decorate' as const;
+  ambience = true;
   private filter: DecorSlot | 'all' = 'all';
   private preview: string | null = null;
   private note: string | null = null;
@@ -67,7 +69,7 @@ export class DecorateScreen implements Screen {
         this.app.setSave(equip(this.app.save, id));
         this.preview = null;
         this.note = `${DECOR_BY_ID[id].name} is out in the café.`;
-        audio.play('tap');
+        audio.play('equip');
         return this.render();
       case 'unequip': {
         const item = DECOR_BY_ID[id];
