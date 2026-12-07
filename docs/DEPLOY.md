@@ -2,46 +2,17 @@
 
 Nothing here has been run. These are the steps for when you're ready. Both parts can run on free tiers.
 
-## 1. Frontend on GitHub Pages
+## 1. Website and game on GitHub Pages
 
-The build uses relative asset URLs (`base: './'`), so it works from `https://tinymana.github.io/Capycafe/` or a custom domain.
-
-**Option A: GitHub Actions.** Create `.github/workflows/pages.yml`:
-
-```yaml
-name: Deploy to Pages
-on:
-  push:
-    branches: [main]
-  workflow_dispatch:
-permissions:
-  contents: read
-  pages: write
-  id-token: write
-jobs:
-  deploy:
-    runs-on: ubuntu-latest
-    environment: github-pages
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: npm }
-      - run: npm ci
-      - run: npm run build
-      - uses: actions/upload-pages-artifact@v3
-        with: { path: dist }
-      - uses: actions/deploy-pages@v4
-```
-
-Then go to **Settings → Pages → Source: GitHub Actions**.
-
-**Option B: by hand.** Run `npm run build` and publish the `dist/` folder to any static host.
+`.github/workflows/pages.yml` tests, builds and publishes `dist/` (website at the root, game at `/play/`) on every push to `main`. It's switched on in **Settings → Pages → Source: GitHub Actions**. The build uses relative URLs, so it works at `https://tinymana.github.io/Capycafe/` or on a custom domain (add a `site/CNAME` file with the domain).
 
 ## 2. Room service
 
 This is a plain Node process that speaks WebSocket on `PORT` and answers `GET /healthz`. Any host with WebSocket support works, such as Render, Fly.io or Railway.
 
-Example for a **Render web service** (free plan; it sleeps when idle and wakes on the first connection):
+**Render (free plan), using the blueprint in `render.yaml`:** render.com → New → Blueprint → pick this repo → Apply. It sleeps after 15 idle minutes and wakes on the first connection (the first player may wait up to a minute). To redeploy it with every push, copy the service's Deploy Hook URL into a repository secret named `RENDER_DEPLOY_HOOK`.
+
+The same settings by hand:
 
 | Setting | Value |
 | --- | --- |
@@ -57,7 +28,7 @@ Rooms live in memory. A restart or redeploy closes open rooms, and players see "
 
 ## 3. Connect the two
 
-Edit `dist/config.json` (or `public/config.json` before building):
+Set the repository variable **`CAPYCAFE_ROOM_SERVER_URL`** (Settings → Secrets and variables → Actions → Variables) to the server's `wss://` address and re-run the Pages workflow. Or put it in `public/config.json`, which wins over the variable:
 
 ```json
 { "roomServerUrl": "wss://your-room-service.onrender.com" }

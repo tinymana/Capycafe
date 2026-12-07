@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Capy Café: Blend. Serve. Decorate.</title>
+  <meta name="description" content="Run a tropical smoothie stand with a friend. One of you blends, the other serves, and you spend your tips decorating the café. Free in your browser on phone, tablet and computer, from Tiny Mana Studios." />
+  <meta name="theme-color" content="#0f5e6b" />
+  <meta property="og:title" content="Capy Café" />
+  <meta property="og:description" content="Blend. Serve. Decorate. A co-op smoothie stand game from the Capy Club, free in your browser." />
+  <meta property="og:image" content="assets/hero.webp" />
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png" />
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
+  <link rel="preload" href="assets/fonts/lilita-one-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="nav" id="top">
+    <a class="nav-brand" href="#top" aria-label="Capy Café home"><img src="assets/logo.webp" alt="" width="96" height="64" /></a>
+    <nav class="nav-links" aria-label="Sections">
+      <a href="#how">How to play</a>
+      <a href="#together">Play together</a>
+      <a href="#decorate">Decorate</a>
+      <a href="#crew">The crew</a>
+      <a href="#menu">Menu</a>
+      <a href="#roadmap">Roadmap</a>
+      <a href="#devnotes">Dev notes</a>
+    </nav>
+    <a class="btn btn-mango btn-sm" href="play/">Play now</a>
+  </header>
+
+  <section class="hero">
+    <div class="hero-bg" aria-hidden="true"><img src="assets/hero.webp" alt="" /></div>
+    <div class="hero-inner">
+      <img class="hero-logo" src="assets/logo.webp" alt="Capy Café" width="900" height="600" />
+      <p class="tagline">Blend. Serve. Decorate.</p>
+      <p class="lede">Capy and his partner run the friendliest smoothie stand on the island. Greet the regulars, blend strawberry, mango and coconut into something wonderful, then spend your tips making the café your own. Play on your own, or team up: one of you blends, the other serves.</p>
+      <div class="hero-cta">
+        <a class="btn btn-mango" href="play/">▶ Play now</a>
+        <button class="btn btn-glass" id="play-here" type="button">Play here</button>
+      </div>
+      <p class="hero-meta"><span class="pill">Free · phone, tablet and computer</span><span id="latest-version" class="latest"></span></p>
+    </div>
+  </section>
+
+  <section class="play-panel" id="play" hidden>
+    <div class="play-head">
+      <h2>The café is open</h2>
+      <div class="play-actions">
+        <button class="btn btn-glass btn-sm" id="fullscreen" type="button">⛶ Full screen</button>
+        <button class="btn btn-glass btn-sm" id="close-game" type="button">✕ Close</button>
+      </div>
+    </div>
+    <div class="game-frame"></div>
+    <p class="fineprint">Tap or click everything. On a keyboard: <kbd>1</kbd>–<kbd>6</kbd> add fruit, <kbd>B</kbd> blend, <kbd>S</kbd> switch station, <kbd>G</kbd> greet, <kbd>D</kbd> pick up a drink, <kbd>M</kbd> sound, <kbd>N</kbd> music.</p>
+  </section>
+
+  <section class="features" id="how">
+    <div class="section-head">
+      <span class="eyebrow">How to play</span>
+      <h2>Your own smoothie stand</h2>
+    </div>
+
+    <article class="feature">
+      <div class="feature-media"><img src="assets/blend.webp" alt="The Blender station: order tickets for Mango Tango and Banana Breeze, mango and pineapple in the blender, and a decorated café with the capys behind the counter" loading="lazy" width="1280" height="835" /></div>
+      <div class="feature-copy">
+        <h3>Blend it</h3>
+        <p>Pick an order ticket, tap the fruit in the picture, then hit Blend. Every order shows the customer, the recipe name and pictures of what goes in, so even little ones who can't read yet know exactly what to do.</p>
+        <ul class="stats">
+          <li><b>6</b><span>smoothies to learn</span></li>
+          <li><b>6</b><span>ingredients, from strawberry to ice</span></li>
+          <li><b>0</b><span>timers in a casual shift</span></li>
+        </ul>
+      </div>
+    </article>
+
+    <article class="feature reverse">
+      <div class="feature-media"><img src="assets/serve.webp" alt="The Counter station: Dottie the duck and Bun-Bun the bunny waiting, with a Mango Tango picked up from the pickup tray" loading="lazy" width="1280" height="835" /></div>
+      <div class="feature-copy">
+        <h3>Serve it</h3>
+        <p>Say hi to each customer to take their order. When a smoothie lands in the pickup tray, pick it up and hand it to the right customer for a shower of tip coins.</p>
+        <div class="controls">
+          <div class="ctl mango"><b>No stress</b><span>Wrong fruit? Take it out. Wrong customer? They'll tell you who it's for. Nobody leaves and you never lose a tip.</span></div>
+          <div class="ctl teal"><b>A friendly first shift</b><span>The very first order walks you through one step at a time.</span></div>
+        </div>
+      </div>
+    </article>
+  </section>
+
+  <section class="together" id="together">
+    <div class="section-head">
+      <span class="eyebrow">Play With Friends</span>
+      <h2>One blends, one serves</h2>
+      <p class="section-lede">Make a café room, read out the 4-letter code, and your partner joins from their own phone, tablet or computer. You share one order queue, one pickup tray and one tip jar. No accounts, no chat, nothing to sign up for.</p>
+    </div>
+    <div class="together-grid">
+      <img class="together-main" src="assets/coop.webp" alt="Co-op on two devices: the host blends on an iPhone while the partner serves at the counter on an iPad" loading="lazy" width="1280" height="1018" />
+      <div class="together-side">
+        <img src="assets/lobby.webp" alt="The café room lobby with the room code and a station for each player" loading="lazy" width="520" height="870" />
+        <ul class="ticks">
+          <li><b>Ring the bell.</b> Tap the bell on an order and it glows on your partner's screen, no typing needed.</li>
+          <li><b>See what they're doing.</b> "Blending" or "Ready to serve" shows at the bottom.</li>
+          <li><b>Swap between shifts.</b> Take turns at the blender and the counter.</li>
+          <li><b>Both get the tips.</b> Each of you gets the full tip total in your own wallet.</li>
+          <li><b>Dropped connection?</b> The shift waits for your partner to come back.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="features" id="decorate">
+    <article class="feature">
+      <div class="feature-media"><img src="assets/decorate.webp" alt="The Decorate Café shop: rainbow stools, hibiscus planters, string lights and a volcano poster, previewing party pennants" loading="lazy" width="1280" height="835" /></div>
+      <div class="feature-copy">
+        <span class="eyebrow">Decorate Café</span>
+        <h3>Spend your tips on the café</h3>
+        <p>Stools, plants, bunting, counter paint, lamps and posters. Preview anything on your stand before you buy it, keep it forever, and swap between the things you own for free. Your first shift pays for your first decoration, and everything you pick shows up around the café while you play.</p>
+        <ul class="stats">
+          <li><b>13</b><span>decorations in six spots</span></li>
+          <li><b>15</b><span>tips for your first stools</span></li>
+        </ul>
+      </div>
+    </article>
+  </section>
+
+  <section class="crew" id="crew">
+    <div class="section-head">
+      <span class="eyebrow">The crew</span>
+      <h2>Behind the counter and in the queue</h2>
+      <p class="section-lede">Capy and his partner are the same low-poly capybaras you know from Capy Kart, dressed for a day at the stand.</p>
+    </div>
+    <div class="crew-grid">
+      <figure class="staff"><img src="assets/staff-capy.webp" alt="Capy in his hibiscus shirt, black sunglasses, gold chain and teal apron" loading="lazy" /><figcaption><b>Capy</b><span>Blender boss. Never takes the shades off.</span></figcaption></figure>
+      <figure class="staff"><img src="assets/staff-partner.webp" alt="Capy's partner with a coral bow, a yellow hibiscus and a coral apron" loading="lazy" /><figcaption><b>Capy's partner</b><span>Runs the counter with a big smile.</span></figcaption></figure>
+      <figure class="guest"><img src="assets/avatar-dottie.webp" alt="Dottie the duck in a straw hat" loading="lazy" /><figcaption><b>Dottie</b><span>Duck. Always first in line.</span></figcaption></figure>
+      <figure class="guest"><img src="assets/avatar-shelly.webp" alt="Shelly the turtle in a straw hat" loading="lazy" /><figcaption><b>Shelly</b><span>Turtle. Worth the wait.</span></figcaption></figure>
+      <figure class="guest"><img src="assets/avatar-bunbun.webp" alt="Bun-Bun the bunny with a pink hibiscus" loading="lazy" /><figcaption><b>Bun-Bun</b><span>Bunny. Hop-hop hooray!</span></figcaption></figure>
+    </div>
+  </section>
+
+  <section class="menu" id="menu">
+    <div class="section-head">
+      <span class="eyebrow">On the menu</span>
+      <h2>Six tropical smoothies</h2>
+    </div>
+    <div class="menu-grid" id="menu-list"></div>
+  </section>
+
+  <section class="phones">
+    <div class="section-head">
+      <span class="eyebrow">Phones and tablets</span>
+      <h2>Made for little hands</h2>
+      <p class="section-lede">Big buttons, pictures on every order, colour and icons together, and a guide for the first order. It works held upright or sideways. Add it to your home screen and it opens full screen like an app.</p>
+    </div>
+    <img class="phones-img" src="assets/phones.webp" alt="Three iPhone screens: the title screen, the guided first order, and a friendly hint after a wrong ingredient" loading="lazy" width="1280" height="691" />
+  </section>
+
+  <section class="roadmap" id="roadmap">
+    <div class="section-head">
+      <span class="eyebrow">Coming up</span>
+      <h2>Roadmap</h2>
+    </div>
+    <div class="road">
+      <div class="lane done">
+        <h3>Out now</h3>
+        <ul>
+          <li>Solo shifts with a Blender and a Counter</li>
+          <li>Play With Friends: private rooms with a 4-letter code</li>
+          <li>Six smoothies and three regular customers</li>
+          <li>13 decorations to buy, keep and swap</li>
+          <li>Capy Kart capybaras behind the counter</li>
+          <li>Theme song, music for every screen and real sound effects</li>
+          <li>Full screen from your home screen</li>
+        </ul>
+      </div>
+      <div class="lane next">
+        <h3>Next</h3>
+        <ul>
+          <li>More customers, including friends from Capy Kart</li>
+          <li>More recipes and decorations</li>
+        </ul>
+      </div>
+      <div class="lane later">
+        <h3>Later</h3>
+        <ul>
+          <li>A second café to unlock</li>
+          <li>Daily specials</li>
+          <li>An optional busy mode for a bit of a rush</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="devnotes" id="devnotes">
+    <div class="section-head">
+      <span class="eyebrow">What changed</span>
+      <h2>Dev notes</h2>
+    </div>
+    <div class="note-filters" role="group" aria-label="Filter notes">
+      <button class="chip on" data-tag="all" type="button">All</button>
+      <button class="chip" data-tag="new" type="button">New</button>
+      <button class="chip" data-tag="improved" type="button">Improved</button>
+      <button class="chip" data-tag="fixed" type="button">Fixed</button>
+    </div>
+    <div id="notes" class="notes"><p class="fineprint">Loading…</p></div>
+  </section>
+
+  <section class="final-cta">
+    <h2>The blender's warmed up.</h2>
+    <a class="btn btn-mango" href="play/">▶ Play Capy Café</a>
+    <p class="fineprint">Tip: on a phone or tablet, add it to your home screen and it opens full screen like an app.</p>
+  </section>
+
+  <footer class="foot">
+    <img src="assets/tinymana.webp" alt="Tiny Mana Studios" width="1200" height="307" />
+    <p>© 2026 Tiny Mana Studios. Capy Café is an original game; all characters and art are our own.</p>
+    <p class="fineprint">No ads, no accounts, nothing to buy with real money. Tips and decorations are saved on your own device. Online rooms keep nothing once you leave: no names, no emails, no chat.</p>
+  </footer>
+
+  <script src="main.js" defer></script>
+</body>
+</html>

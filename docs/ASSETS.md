@@ -56,3 +56,7 @@ If a recording can't load, a small synthesized version plays instead.
 | `music/lobby.mp3` | Patiently Plucking | Play With Friends, co-op lobby, connecting |
 
 Music and sound effects have separate switches (🎵 and 🔊), saved on the device.
+
+## Website (`site/assets/`)
+
+Screenshots (`blend`, `serve`, `decorate`, `coop`, `lobby`, `phones`) are taken from the real game by `npm run site:shots` and framed by `tools/site-compose.py`. `hero.webp` is the customer-queue promo with its painted logo cropped off. Ingredient and cup drawings in `menu/` come from the game's art kit (`npx tsx tools/export-svgs.ts`). `tinymana.webp` is the official Tiny Mana Studios logo, the same file Capy Kart uses. Fonts are bundled, so the site loads nothing from other sites.

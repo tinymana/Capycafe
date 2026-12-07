@@ -26,8 +26,14 @@ export default defineConfig({
       reuseExistingServer: false,
     },
     {
-      command: 'npx vite preview --port 4173 --strictPort',
+      command: 'npx vite preview --port 4173 --strictPort --bypass-lock',
       url: 'http://localhost:4173',
+      reuseExistingServer: true,
+    },
+    {
+      // The whole site: website at / and the game at /play/.
+      command: 'npx vite preview --port 4174 --strictPort --outDir dist --bypass-lock',
+      url: 'http://localhost:4174',
       reuseExistingServer: true,
     },
   ],

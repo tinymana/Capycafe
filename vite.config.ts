@@ -6,7 +6,9 @@ import { defineConfig } from 'vite';
 export default defineConfig({
   base: './',
   build: {
-    outDir: 'dist',
+    // The game lives at /play/; scripts/assemble-site.mjs puts the website (site/) at the root.
+    outDir: 'dist/play',
+    emptyOutDir: true,
     assetsInlineLimit: 0,
   },
   server: {

@@ -1645,6 +1645,9 @@ kbd {
   .hud-me {
     width: auto;
   }
+  .scene-art {
+    min-height: 58%;
+  }
   .coach-slot {
     position: absolute;
     z-index: 4;

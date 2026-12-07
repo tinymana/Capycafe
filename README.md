@@ -12,6 +12,10 @@ Capy and his partner are the **Capy Kart** low-poly capybara, rendered from the 
 
 A casual shift is 6 orders with at most 2 customers at a time, and there is no timer. A wrong recipe or a drink handed to the wrong customer gets a friendly hint and costs nothing. The very first order is guided one step at a time.
 
+## Website
+
+`site/` is the public website (landing page, crew, menu, roadmap and dev notes), built the same way as the Capy Kart and Capy Fish sites. `npm run build` puts the website at `dist/` and the game at `dist/play/`. Add an entry to the top of `site/devnotes.json` with every player-facing update; the site reads it. `npm run site:shots` retakes the website's screenshots from the real game.
+
 ## Run it locally
 
 Needs Node 20+.
@@ -21,7 +25,7 @@ npm install
 npm run dev:all        # web on http://localhost:5173 and rooms on ws://localhost:8787
 ```
 
-**Two-browser co-op on one computer:** open http://localhost:5173 in two windows. Use two different browsers, or one normal and one private window. In the first window choose **Play With Friends → Create a Café Room**. In the second, type the code and press **Join**. The host presses **Start shift**.
+**Two-browser co-op on one computer:** open http://localhost:5173 (the dev server shows the game directly) in two windows. Use two different browsers, or one normal and one private window. In the first window choose **Play With Friends → Create a Café Room**. In the second, type the code and press **Join**. The host presses **Start shift**.
 
 **iPhone + iPad on your Wi-Fi:** `npm run dev:all` listens on your network too. Open `http://<your-computer's-LAN-IP>:5173` on both devices. In dev mode the game connects to port 8787 on the same host automatically.
 
@@ -32,7 +36,8 @@ Solo only: `npm run dev`.
 | Command | What it does |
 | --- | --- |
 | `npm run dev:all` | Vite dev server + room service with reload |
-| `npm run build` | Typecheck and build the static site into `dist/` |
+| `npm run build` | Typecheck and build the website into `dist/` and the game into `dist/play/` |
+| `npm run preview` | Serve the built website and game locally |
 | `npm run build:server` / `npm run start:server` | Bundle and run the room service (`server/dist/index.js`) |
 | `npm test` | Unit and integration tests (Vitest) |
 | `npm run test:e2e` | Browser tests (Playwright). Run `npm run build && npm run build:server` first. Needs `npx playwright install chromium` once, or set `PW_CHROME_PATH` to an installed Chrome |

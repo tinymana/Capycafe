@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="cup-svg" viewBox="0 0 64 80" width="80" height="100">
+    <defs><clipPath id="cupclip"><polygon points="14,24 50,24 45,74 19,74"/></clipPath></defs>
+    <rect x="34" y="2" width="5" height="30" rx="2" transform="rotate(14 36 17)" fill="#fff" stroke="#3b1747" stroke-width="2"/>
+    <path d="M35 6 l4 1 M34 12 l4 1 M33 18 l4 1" stroke="#ff4f7a" stroke-width="2.5" transform="rotate(14 36 17)"/>
+    <path d="M10 24 Q32 4 54 24 Z" fill="#dff6ff" stroke="#3b1747" stroke-width="2.5" opacity=".95"/>
+    <g clip-path="url(#cupclip)"><rect x="10" y="26" width="44" height="60" fill="#ffe9a8"/><rect x="10" y="26" width="44" height="4" fill="#fff" opacity=".35"/></g>
+    <polygon points="14,24 50,24 45,74 19,74" fill="none" stroke="#3b1747" stroke-width="3" stroke-linejoin="round"/>
+    <rect x="9" y="21" width="46" height="6" rx="3" fill="#bfeaff" stroke="#3b1747" stroke-width="2.5"/>
+    <polygon points="18,30 22,30 24,68 21,68" fill="#fff" opacity=".45"/>
+  </svg>
