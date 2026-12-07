@@ -1,0 +1,40 @@
+{
+  "name": "capy-cafe",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Capy Café — a co-op tropical smoothie stand game from the Capy Club.",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "vite --host",
+    "dev:server": "tsx watch server/index.ts",
+    "dev:all": "concurrently -k -n web,rooms -c magenta,cyan \"npm:dev\" \"npm:dev:server\"",
+    "build": "tsc --noEmit && vite build",
+    "build:server": "esbuild server/index.ts --bundle --platform=node --format=esm --target=node20 --packages=external --outfile=server/dist/index.js",
+    "start:server": "node server/dist/index.js",
+    "preview": "vite preview --host",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "playwright test",
+    "check": "npm run typecheck && npm test && npm run build && npm run build:server"
+  },
+  "dependencies": {
+    "@fontsource/lilita-one": "^5.3.1",
+    "@fontsource/nunito": "^5.3.1",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "@types/node": "^22.10.0",
+    "@types/ws": "^8.5.13",
+    "concurrently": "^9.1.0",
+    "esbuild": "^0.28.2",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
+  }
+}
