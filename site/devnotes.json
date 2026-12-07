@@ -2,14 +2,41 @@
   "_howto": "Newest first. Add an entry at the top each time you push an update; the website reads this file. tag: new | improved | fixed. Written for players, not developers.",
   "notes": [
     {
+      "version": "0.3.1",
+      "date": "2026-12-07",
+      "title": "Play With Friends is open",
+      "items": [
+        {
+          "tag": "new",
+          "text": "Online café rooms are switched on: tap Play With Friends, make a room and share the 4-letter code. One of you blends, the other serves."
+        },
+        {
+          "tag": "improved",
+          "text": "The café stand fills more of the screen on tablets held sideways."
+        }
+      ]
+    },
+    {
       "version": "0.3.0",
       "date": "2026-12-07",
       "title": "Music and sounds",
       "items": [
-        { "tag": "new", "text": "The Capy Café theme song! It plays on the title screen and when a shift ends, with its own tunes for shifts, decorating and the co-op lobby." },
-        { "tag": "new", "text": "Real sound effects for everything: fruit plops, ice clinks, the blender, tip coins, the service bell and a little fanfare when the shift is done." },
-        { "tag": "new", "text": "Gentle beach sounds (waves and seagulls) while you work and decorate." },
-        { "tag": "new", "text": "Separate 🎵 music and 🔊 sound switches, so you can turn off one and keep the other." }
+        {
+          "tag": "new",
+          "text": "The Capy Café theme song! It plays on the title screen and when a shift ends, with its own tunes for shifts, decorating and the co-op lobby."
+        },
+        {
+          "tag": "new",
+          "text": "Real sound effects for everything: fruit plops, ice clinks, the blender, tip coins, the service bell and a little fanfare when the shift is done."
+        },
+        {
+          "tag": "new",
+          "text": "Gentle beach sounds (waves and seagulls) while you work and decorate."
+        },
+        {
+          "tag": "new",
+          "text": "Separate 🎵 music and 🔊 sound switches, so you can turn off one and keep the other."
+        }
       ]
     },
     {
@@ -17,10 +44,22 @@
       "date": "2026-12-07",
       "title": "Capy Kart capys and phone polish",
       "items": [
-        { "tag": "new", "text": "Capy and his partner are now the same low-poly capybaras as in Capy Kart, standing behind the counter. Capy shakes along while the blender runs." },
-        { "tag": "new", "text": "Add Capy Café to your home screen and it opens full screen like an app." },
-        { "tag": "improved", "text": "The screen stays awake during a shift, so a sleepy tablet won't pause your partner's game." },
-        { "tag": "fixed", "text": "Quick taps no longer zoom the page, and long-presses no longer pop up the copy menu." }
+        {
+          "tag": "new",
+          "text": "Capy and his partner are now the same low-poly capybaras as in Capy Kart, standing behind the counter. Capy shakes along while the blender runs."
+        },
+        {
+          "tag": "new",
+          "text": "Add Capy Café to your home screen and it opens full screen like an app."
+        },
+        {
+          "tag": "improved",
+          "text": "The screen stays awake during a shift, so a sleepy tablet won't pause your partner's game."
+        },
+        {
+          "tag": "fixed",
+          "text": "Quick taps no longer zoom the page, and long-presses no longer pop up the copy menu."
+        }
       ]
     },
     {
@@ -28,10 +67,22 @@
       "date": "2026-12-07",
       "title": "The café opens",
       "items": [
-        { "tag": "new", "text": "Run a tropical smoothie stand: greet Dottie, Shelly and Bun-Bun, blend six recipes and serve them for tips." },
-        { "tag": "new", "text": "Play With Friends: one of you blends, the other serves. Share a 4-letter code, no accounts needed." },
-        { "tag": "new", "text": "Decorate Café: spend your tips on stools, plants, bunting, paint, lamps and posters." },
-        { "tag": "new", "text": "A friendly guided first order, no timers, and mistakes never cost you anything." }
+        {
+          "tag": "new",
+          "text": "Run a tropical smoothie stand: greet Dottie, Shelly and Bun-Bun, blend six recipes and serve them for tips."
+        },
+        {
+          "tag": "new",
+          "text": "Play With Friends: one of you blends, the other serves. Share a 4-letter code, no accounts needed."
+        },
+        {
+          "tag": "new",
+          "text": "Decorate Café: spend your tips on stools, plants, bunting, paint, lamps and posters."
+        },
+        {
+          "tag": "new",
+          "text": "A friendly guided first order, no timers, and mistakes never cost you anything."
+        }
       ]
     }
   ]
